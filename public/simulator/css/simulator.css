@@ -1,0 +1,410 @@
+@font-face {
+  font-family: "Inter";
+  src: url("/simulator/fonts/Inter-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/simulator/fonts/JetBrainsMono-latin.woff2") format("woff2");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --sim-bg: #020617;
+  --sim-surface: #0f172a;
+  --sim-border: rgba(255, 255, 255, 0.12);
+}
+
+html {
+  min-height: 100%;
+  background-color: var(--sim-bg);
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  background-color: var(--sim-bg) !important;
+  color: #f1f5f9;
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+}
+
+.font-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace !important;
+}
+
+.sim-shell {
+  min-height: 100vh;
+  background-color: var(--sim-bg);
+}
+
+@media (min-width: 992px) {
+  .sim-shell {
+    height: 100vh;
+    overflow: hidden;
+  }
+}
+
+.sim-topbar {
+  background: rgba(15, 23, 42, 0.95);
+  border-bottom: 1px solid var(--sim-border);
+}
+
+.sim-start-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.sim-start-dot-lg {
+  width: 14px;
+  height: 14px;
+}
+
+.sim-start-radio-option:hover {
+  border-color: rgba(255, 255, 255, 0.35) !important;
+}
+
+/* Halaman Pilih Lintasan (Game Maps) */
+.sim-map-card {
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.sim-map-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(244, 63, 94, 0.55) !important;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+.sim-map-thumb {
+  height: 165px;
+  background: #111827;
+  overflow: hidden;
+  border-bottom: 1px solid var(--sim-border);
+}
+
+.sim-map-img,
+.sim-map-vector-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  background: #faf9f5;
+  padding: 6px;
+}
+
+.sim-arena-wrap {
+  position: relative;
+  background: #111827;
+  min-height: 300px;
+}
+
+.sim-arena-stage {
+  position: relative;
+  flex-grow: 1;
+  min-height: 300px;
+  height: 46vh;
+  max-height: 440px;
+}
+
+@media (min-width: 992px) {
+  .sim-arena-wrap {
+    min-height: 0;
+  }
+  .sim-arena-stage {
+    min-height: 0;
+    height: auto;
+    max-height: none;
+  }
+}
+
+.sim-arena-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+
+.sim-telemetry-strip {
+  width: 100%;
+  justify-content: space-between;
+}
+
+@media (min-width: 992px) {
+  .sim-telemetry-strip {
+    width: auto;
+    margin-left: auto;
+    justify-content: flex-end;
+  }
+}
+
+.sim-controls-dock {
+  background: rgba(2, 6, 23, 0.85);
+  border-top: 1px solid var(--sim-border);
+}
+
+@media (min-width: 992px) {
+  .sim-controls-dock {
+    position: absolute;
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    border: 1px solid var(--sim-border);
+    border-radius: 0.65rem;
+    backdrop-filter: blur(8px);
+  }
+}
+
+.sim-right-pane {
+  background: #090e1a;
+  border-top: 1px solid var(--sim-border);
+}
+
+@media (min-width: 992px) {
+  .sim-right-pane {
+    width: 470px;
+    flex-shrink: 0;
+    border-top: 0;
+    border-left: 1px solid var(--sim-border);
+    transition: width 0.2s ease;
+  }
+  .sim-right-pane.sim-right-wide {
+    width: min(780px, 58vw);
+  }
+}
+
+/* 14 Line Sensor Bar */
+.sim-sensor-bar {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 4px;
+}
+
+.sim-sensor-led {
+  height: 18px;
+  border-radius: 3px;
+  background: #334155;
+  transition: background-color 0.05s;
+}
+
+.sim-sensor-led.on {
+  background: #f43f5e;
+  box-shadow: 0 0 8px rgba(244, 63, 94, 0.7);
+}
+
+/* Robot LCD & 6 Physical Buttons */
+.sim-robot-housing {
+  background: #18181b;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 1rem;
+  padding: 0.85rem;
+}
+
+.sim-lcd-frame {
+  background: #000;
+  border: 1px solid #3f3f46;
+  border-radius: 0.6rem;
+  padding: 0.45rem;
+  width: 100%;
+  max-width: 270px;
+}
+
+.sim-lcd-canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  image-rendering: pixelated;
+}
+
+.sim-phys-btn {
+  width: 64px;
+  height: 44px;
+  border-radius: 0.6rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: #27272a;
+  color: #f4f4f5;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  touch-action: none;
+  user-select: none;
+  transition: transform 0.06s, background-color 0.06s;
+}
+
+.sim-phys-btn:hover {
+  background: #3f3f46;
+}
+
+.sim-phys-btn:active,
+.sim-phys-btn.active {
+  background: #0284c7;
+  border-color: #38bdf8;
+  transform: scale(0.95);
+}
+
+.sim-phys-btn.btn-okr {
+  border-color: rgba(16, 185, 129, 0.55);
+}
+
+/* Mobile Free Move 2-Hand Gamepad Buttons */
+.sim-fm-pad-btn {
+  width: 62px;
+  height: 52px;
+  border-radius: 0.7rem;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: #27272a;
+  color: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  user-select: none;
+  transition: transform 0.06s, background-color 0.06s;
+}
+
+.sim-fm-pad-btn.sim-fm-pad-wide {
+  width: 78px;
+  height: 46px;
+}
+
+.sim-fm-pad-btn:active,
+.sim-fm-pad-btn.active {
+  background: #0284c7;
+  border-color: #38bdf8;
+  transform: scale(0.95);
+}
+
+/* Mobile-only: LCD + 6 tombol robot + pilihan Start fixed di bawah layar */
+@media (max-width: 991.98px) {
+  .sim-shell.mobile-lcd-docked {
+    padding-bottom: 270px;
+  }
+
+  #robotLcdPanel {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1030;
+    margin: 0;
+    border-radius: 1rem 1rem 0 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    padding: 0.6rem 0.75rem calc(0.6rem + env(safe-area-inset-bottom, 0px));
+    background: rgba(24, 24, 27, 0.96);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.65);
+  }
+
+  #robotLcdPanel .sim-lcd-frame {
+    max-width: 162px;
+    padding: 0.35rem;
+  }
+
+  #robotLcdPanel .sim-phys-btn {
+    width: 60px;
+    height: 38px;
+    font-size: 0.7rem;
+  }
+}
+
+.sim-stop-overlay {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  background: rgba(2, 6, 23, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 0.85rem;
+  backdrop-filter: blur(8px);
+  min-width: 210px;
+}
+
+.sim-dpad {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 5.5rem;
+  z-index: 12;
+  display: grid;
+  grid-template-columns: repeat(3, 40px);
+  gap: 4px;
+}
+
+.btn-xs {
+  padding: 0.15rem 0.45rem;
+  font-size: 0.72rem;
+  border-radius: 0.3rem;
+}
+
+.form-label-xs {
+  font-size: 0.72rem;
+}
+
+.sim-plan-table th,
+.sim-plan-table td {
+  padding: 0.32rem 0.42rem;
+  font-size: 0.76rem;
+}
+
+.sim-pe-row:hover td {
+  background-color: rgba(56, 189, 248, 0.12) !important;
+}
+
+.table-warning-subtle td {
+  background-color: rgba(245, 158, 11, 0.12);
+}
+
+.sim-table-wrap {
+  max-height: 46vh;
+  overflow-y: auto;
+  border: 1px solid var(--sim-border);
+  border-radius: 0.5rem;
+}
+
+/* DataTables 2 + Bootstrap 5 Dark Theme Polish */
+div.dt-container .dt-search input,
+div.dt-container .dt-length select {
+  background-color: #090e1a;
+  color: #f1f5f9;
+  border-color: rgba(255, 255, 255, 0.2);
+  font-size: 0.82rem;
+}
+
+div.dt-container .dt-info,
+div.dt-container .dt-length label,
+div.dt-container .dt-search label {
+  font-size: 0.8rem;
+  color: #94a3b8;
+}
+
+div.dt-container .pagination {
+  --bs-pagination-bg: #0f172a;
+  --bs-pagination-border-color: rgba(255, 255, 255, 0.15);
+  --bs-pagination-color: #cbd5e1;
+  --bs-pagination-hover-bg: #1e293b;
+  --bs-pagination-hover-color: #fff;
+  --bs-pagination-active-bg: #dc3545;
+  --bs-pagination-active-border-color: #dc3545;
+  --bs-pagination-disabled-bg: #090e1a;
+  --bs-pagination-disabled-color: #475569;
+  margin-bottom: 0;
+}
+
+#planEditorPanel div.dt-container .row.mt-2 {
+  margin-top: 0.4rem !important;
+}
+
+#planEditorPanel div.dt-container .pagination {
+  --bs-pagination-padding-x: 0.45rem;
+  --bs-pagination-padding-y: 0.2rem;
+  --bs-pagination-font-size: 0.74rem;
+}

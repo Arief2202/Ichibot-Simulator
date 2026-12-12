@@ -1,0 +1,122 @@
+@extends('admin.layout')
+
+@section('title', 'Kelola Users')
+
+@section('content')
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+      <h4 class="fw-bold mb-0"><i class="bi bi-people-fill text-danger me-2"></i>Kelola Users</h4>
+      <div class="small text-secondary">Kelola akun Admin, Panitia, dan Peserta untuk simulator & battle.</div>
+    </div>
+    <a href="{{ route('admin.users.create') }}" class="btn btn-danger btn-sm fw-semibold">
+      <i class="bi bi-person-plus-fill me-1"></i>Tambah User
+    </a>
+  </div>
+
+  <form method="GET" action="{{ route('admin.users.index') }}" class="row g-2 mb-3">
+    <div class="col-sm-6 col-md-5">
+      <input type="text" name="q" value="{{ $q }}" class="form-control form-control-sm bg-dark text-light border-secondary"
+        placeholder="Cari nama, username, email, atau tim...">
+    </div>
+    <div class="col-sm-4 col-md-3">
+      <select name="role" class="form-select form-select-sm bg-dark text-light border-secondary">
+        <option value="">Semua Role</option>
+        <option value="admin" {{ $role === 'admin' ? 'selected' : '' }}>Admin</option>
+        <option value="panitia" {{ $role === 'panitia' ? 'selected' : '' }}>Panitia</option>
+        <option value="peserta" {{ $role === 'peserta' ? 'selected' : '' }}>Peserta</option>
+      </select>
+    </div>
+    <div class="col-sm-2 d-flex gap-1">
+      <button type="submit" class="btn btn-sm btn-outline-light">Filter</button>
+      @if ($q !== '' || $role !== '')
+        <a href="{{ route('admin.users.index') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+      @endif
+    </div>
+  </form>
+
+  <div class="card bg-black bg-opacity-50 border-secondary-subtle">
+    <div class="card-body p-3">
+      <div class="table-responsive">
+        <table id="adminUsersTable" class="table table-dark table-hover align-middle mb-0 w-100">
+          <thead>
+            <tr class="small text-secondary">
+              <th>Nama &amp; Tim</th>
+              <th>Username / Email</th>
+              <th>Role</th>
+              <th>Data Plan DB</th>
+              <th>Status</th>
+              <th class="text-end" style="width: 150px;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach ($users as $u)
+              @php
+                $roleBadge = match ($u->role) {
+                  'admin' => 'text-bg-danger',
+                  'panitia' => 'text-bg-warning text-dark',
+                  default => 'text-bg-info text-dark',
+                };
+              @endphp
+              <tr class="{{ $u->is_active ? '' : 'opacity-50' }}">
+                <td>
+                  <div class="fw-semibold text-light">{{ $u->name }}</div>
+                  @if ($u->team_name)
+                    <div class="small text-secondary">{{ $u->team_name }}</div>
+                  @endif
+                </td>
+                <td class="small">
+                  <div class="font-mono text-light">{{ $u->username ?: '-' }}</div>
+                  <div class="text-secondary">{{ $u->email }}</div>
+                </td>
+                <td>
+                  <span class="badge {{ $roleBadge }} text-uppercase">{{ $u->role }}</span>
+                </td>
+                <td class="small">
+                  @if ($u->simulator_state_count > 0)
+                    <span class="badge text-bg-success"><i class="bi bi-cloud-check me-1"></i>Tersimpan</span>
+                  @else
+                    <span class="text-secondary">Belum ada</span>
+                  @endif
+                </td>
+                <td>
+                  <span class="badge {{ $u->is_active ? 'text-bg-success' : 'text-bg-secondary' }}">
+                    {{ $u->is_active ? 'Aktif' : 'Nonaktif' }}
+                  </span>
+                </td>
+                <td class="text-end text-nowrap">
+                  <a href="{{ route('admin.users.edit', $u) }}" class="btn btn-xs btn-outline-light">
+                    <i class="bi bi-pencil me-1"></i>Edit
+                  </a>
+                  @if (auth()->id() !== $u->id)
+                    <form method="POST" action="{{ route('admin.users.destroy', $u) }}" class="d-inline"
+                      onsubmit="return confirm('Hapus user {{ addslashes($u->name) }}?');">
+                      @csrf
+                      @method('DELETE')
+                      <button type="submit" class="btn btn-xs btn-outline-danger">
+                        <i class="bi bi-trash"></i>
+                      </button>
+                    </form>
+                  @endif
+                </td>
+              </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+@endsection
+
+@push('scripts')
+  <script>
+    new window.DataTable("#adminUsersTable", {
+      language: window.ICHIBOT_DT_LANG,
+      pageLength: 10,
+      lengthMenu: [10, 25, 50, 100],
+      order: [],
+      columnDefs: [
+        { orderable: false, searchable: false, targets: [5] },
+      ],
+    });
+  </script>
+@endpush

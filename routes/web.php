@@ -1,0 +1,71 @@
+<?php
+
+use App\Http\Controllers\Admin\TrackController as AdminTrackController;
+use App\Http\Controllers\Admin\UserController as AdminUserController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BattleController;
+use App\Http\Controllers\SimulatorController;
+use Illuminate\Support\Facades\Route;
+
+// Public / Simulator Maps & Play
+Route::get('/', [SimulatorController::class, 'selectTrack'])->name('simulator.maps');
+Route::get('/play/{slug}', [SimulatorController::class, 'play'])->name('simulator.play');
+Route::redirect('/simulator', '/');
+
+// Simulator JSON APIs
+Route::get('/api/tracks', [SimulatorController::class, 'tracks'])->name('api.tracks');
+Route::get('/api/simulator/state', [SimulatorController::class, 'getState'])->name('api.simulator.state.get');
+Route::post('/api/simulator/state', [SimulatorController::class, 'saveState'])->name('api.simulator.state.save');
+
+// Battle Real-Time APIs & Peserta Arena
+Route::middleware('auth')->group(function () {
+    Route::get('/battle/{battle:code}', [BattleController::class, 'play'])->name('battle.play');
+    Route::post('/api/battles/{code}/telemetry', [BattleController::class, 'pushTelemetry'])->name('api.battles.telemetry');
+    Route::get('/api/battles/{code}/live', [BattleController::class, 'liveState'])->name('api.battles.live');
+});
+
+// Panitia & Admin Battle Control Center
+Route::prefix('panitia')
+    ->name('panitia.')
+    ->middleware(['auth', 'role:admin,panitia'])
+    ->group(function () {
+        Route::get('/battles', [BattleController::class, 'index'])->name('battles.index');
+        Route::post('/battles', [BattleController::class, 'store'])->name('battles.store');
+        Route::get('/battles/{battle:code}', [BattleController::class, 'arena'])->name('battles.arena');
+        Route::post('/battles/{battle:code}/start', [BattleController::class, 'startRace'])->name('battles.start');
+        Route::post('/battles/{battle:code}/sync-result', [BattleController::class, 'syncResult'])->name('battles.sync_result');
+        Route::patch('/battles/{battle:code}/slots', [BattleController::class, 'updateSlots'])->name('battles.slots');
+        Route::post('/battles/{battle:code}/reset', [BattleController::class, 'resetMatch'])->name('battles.reset');
+        Route::post('/battles/{battle:code}/close', [BattleController::class, 'closeMatch'])->name('battles.close');
+        Route::delete('/battles/{battle:code}', [BattleController::class, 'destroy'])->name('battles.destroy');
+    });
+
+// Authentication
+Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
+Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+// Admin Panel (Admin only)
+Route::prefix('admin')
+    ->name('admin.')
+    ->middleware(['auth', 'role:admin'])
+    ->group(function () {
+        Route::redirect('/', '/admin/tracks');
+
+        // CRUD Lintasan + Toggle Show/Hidden
+        Route::get('/tracks', [AdminTrackController::class, 'index'])->name('tracks.index');
+        Route::get('/tracks/create', [AdminTrackController::class, 'create'])->name('tracks.create');
+        Route::post('/tracks', [AdminTrackController::class, 'store'])->name('tracks.store');
+        Route::get('/tracks/{track}/edit', [AdminTrackController::class, 'edit'])->name('tracks.edit');
+        Route::put('/tracks/{track}', [AdminTrackController::class, 'update'])->name('tracks.update');
+        Route::patch('/tracks/{track}/toggle', [AdminTrackController::class, 'toggle'])->name('tracks.toggle');
+        Route::delete('/tracks/{track}', [AdminTrackController::class, 'destroy'])->name('tracks.destroy');
+
+        // CRUD Users
+        Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
+        Route::get('/users/create', [AdminUserController::class, 'create'])->name('users.create');
+        Route::post('/users', [AdminUserController::class, 'store'])->name('users.store');
+        Route::get('/users/{user}/edit', [AdminUserController::class, 'edit'])->name('users.edit');
+        Route::put('/users/{user}', [AdminUserController::class, 'update'])->name('users.update');
+        Route::delete('/users/{user}', [AdminUserController::class, 'destroy'])->name('users.destroy');
+    });
