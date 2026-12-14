@@ -12,7 +12,7 @@ import { fetchActiveTracks, TRACKS } from "./engine/tracks.js";
 import { emptyPlan } from "./engine/firmware.js";
 import { RobotUi } from "./engine/robot-ui.js";
 import { STORAGE_KEY, createDefaultState, parseSavedState } from "./engine/physics.js";
-import { renderArena } from "./engine/renderer.js";
+import { renderArena, contrastTextColor } from "./engine/renderer.js";
 import { LcdPanelController } from "./ui/lcd-panel.js";
 import { PlanEditorController, populatePlanEditorModalOptions } from "./ui/plan-editor.js";
 import { downloadExcelBackup, importExcelBackup } from "./ui/excel-backup.js";
@@ -474,7 +474,9 @@ export async function bootBattlePeserta(config) {
   $("btnOpenStartModal")?.classList.remove("d-none");
   $("btnOpenStartModal")?.setAttribute("disabled", "disabled");
   if ($("startSlotDesktop")) {
-    $("startSlotDesktop").innerHTML = `<span class="badge rounded-pill d-inline-flex align-items-center gap-1" style="background:${battle.slotColor}">${battle.slotLabel} (Terkunci)</span>`;
+    const slotBg = battle.slotColor || "#e11d48";
+    const slotFg = contrastTextColor(slotBg);
+    $("startSlotDesktop").innerHTML = `<span class="badge rounded-pill d-inline-flex align-items-center gap-1 fw-semibold" style="background:${slotBg};color:${slotFg}">${battle.slotLabel} (Terkunci)</span>`;
   }
   $("startDockDivider")?.classList.remove("d-lg-none");
   $("startDockRow")?.classList.remove("d-lg-none");

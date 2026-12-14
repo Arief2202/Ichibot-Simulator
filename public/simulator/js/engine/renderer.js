@@ -5,6 +5,24 @@
 import { ROBOT_SPRITE, SENSOR_LAYOUT, NUM_SENSOR } from "./firmware.js";
 
 const FLOOR_COLOR = "#faf9f5";
+
+/**
+ * Hitung warna teks kontras otomatis (#0f172a gelap untuk latar cerah seperti kuning/cyan/lime,
+ * #ffffff putih untuk latar gelap seperti merah/biru/hijau tua/ungu).
+ */
+export function contrastTextColor(hex, threshold = 0.58) {
+  if (!hex || typeof hex !== "string") return "#ffffff";
+  let clean = hex.trim().replace(/^#/, "");
+  if (clean.length === 3) {
+    clean = clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2];
+  }
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return "#ffffff";
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return lum >= threshold ? "#0f172a" : "#ffffff";
+}
 const LED_COLORS = {
   action: "#ef4444",
   sa: "#22c55e",
@@ -468,11 +486,18 @@ export function renderArena(canvas, track, robots = [], opts = {}) {
       const tw = ctx.measureText(bot.label).width;
       const padX = 8 * dpr;
       const boxH = 20 * dpr;
-      ctx.fillStyle = bot.accentColor || "#0f172a";
+      const badgeBg = bot.accentColor || "#0f172a";
+      const badgeFg = contrastTextColor(badgeBg);
+      ctx.fillStyle = badgeBg;
       ctx.beginPath();
       ctx.roundRect(bx - tw / 2 - padX, by - boxH / 2, tw + padX * 2, boxH, 6 * dpr);
       ctx.fill();
-      ctx.fillStyle = "#ffffff";
+      if (badgeFg === "#0f172a") {
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.45)";
+        ctx.lineWidth = Math.max(1, 1.2 * dpr);
+        ctx.stroke();
+      }
+      ctx.fillStyle = badgeFg;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(bot.label, bx, by);

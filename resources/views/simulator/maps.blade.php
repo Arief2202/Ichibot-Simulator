@@ -69,13 +69,15 @@
           @php
             $b = $item['battle'];
             $sl = $item['slot'];
+            $slotBg = $sl['color'] ?? '#e11d48';
+            $slotFg = \App\Support\ColorHelper::contrastText($slotBg);
           @endphp
           <div class="card border-warning bg-warning bg-opacity-10">
             <div class="card-body py-3 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
               <div class="d-flex align-items-center gap-3">
                 <span class="rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0"
-                  style="width: 40px; height: 40px; background: {{ $sl['color'] ?? '#e11d48' }};">
-                  <i class="bi bi-trophy-fill text-white"></i>
+                  style="width: 40px; height: 40px; background: {{ $slotBg }}; color: {{ $slotFg }};">
+                  <i class="bi bi-trophy-fill"></i>
                 </span>
                 <div>
                   <div class="fw-bold text-light">
@@ -84,7 +86,7 @@
                   </div>
                   <div class="small text-light-emphasis">
                     Lintasan: <strong>{{ $b->track?->name }}</strong> · Posisi Anda:
-                    <span class="badge rounded-pill ms-1" style="background: {{ $sl['color'] ?? '#e11d48' }}">
+                    <span class="badge rounded-pill ms-1 fw-semibold" style="background: {{ $slotBg }}; color: {{ $slotFg }};">
                       Start {{ $sl['label'] }}
                     </span>
                   </div>

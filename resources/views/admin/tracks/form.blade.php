@@ -369,6 +369,7 @@
   <script type="module">
     import { analyzeTrackWaypoints } from "/simulator/js/engine/track-analyzer.js";
     import { mirrorRules } from "/simulator/js/engine/tracks.js";
+    import { contrastTextColor } from "/simulator/js/engine/renderer.js";
 
     const IS_EDIT = @json($isEdit);
     const PRESETS = [
@@ -957,7 +958,7 @@
             ctx.beginPath();
             ctx.roundRect(mx - ftw / 2 - 5, my - 8, ftw + 10, 16, 4);
             ctx.fill();
-            ctx.fillStyle = "#fff";
+            ctx.fillStyle = contrastTextColor(col);
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
             ctx.fillText(flbl, mx, my);
@@ -1047,7 +1048,7 @@
           ctx.lineWidth = 1.6;
           ctx.stroke();
 
-          ctx.fillStyle = isBranchSelected ? "#0f172a" : "#ffffff";
+          ctx.fillStyle = contrastTextColor(dotColor);
           ctx.font = isActive ? "bold 10px monospace" : "bold 8px monospace";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
@@ -1123,11 +1124,12 @@
         const tw = ctx.measureText(lbl).width;
         const bx = sx - tw / 2 - 6;
         const by = sy - r - 22;
-        ctx.fillStyle = s.color || "#e11d48";
+        const startBg = s.color || "#e11d48";
+        ctx.fillStyle = startBg;
         ctx.beginPath();
         ctx.roundRect(bx, by, tw + 12, 18, 5);
         ctx.fill();
-        ctx.fillStyle = "#ffffff";
+        ctx.fillStyle = contrastTextColor(startBg);
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(lbl, sx, by + 9);

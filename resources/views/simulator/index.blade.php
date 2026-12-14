@@ -27,7 +27,11 @@
           <span class="badge text-bg-warning text-dark font-mono">
             <i class="bi bi-trophy-fill me-1"></i>{{ $battleConfig['code'] }}
           </span>
-          <span class="badge rounded-pill d-inline-flex align-items-center gap-1" style="background: {{ $battleConfig['slotColor'] }}">
+          @php
+            $battleSlotBg = $battleConfig['slotColor'] ?? '#e11d48';
+            $battleSlotFg = \App\Support\ColorHelper::contrastText($battleSlotBg);
+          @endphp
+          <span class="badge rounded-pill d-inline-flex align-items-center gap-1 fw-semibold" style="background: {{ $battleSlotBg }}; color: {{ $battleSlotFg }};">
             Start {{ $battleConfig['slotLabel'] }} (Terkunci)
           </span>
           <span id="battlePesertaStatusBadge" class="badge text-bg-secondary">SIAP</span>

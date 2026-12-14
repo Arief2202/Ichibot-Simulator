@@ -10,7 +10,7 @@
  */
 import { buildTrackFromApi, loadTrackRaster, trackWithStart } from "./engine/tracks.js";
 import { SimulationRunner, parseSavedState, collectMissedWaypoints } from "./engine/physics.js";
-import { renderArena } from "./engine/renderer.js";
+import { renderArena, contrastTextColor } from "./engine/renderer.js";
 
 function fmtSec(ms) {
   return `${(Math.max(0, Number(ms) || 0) / 1000).toFixed(2)} s`;
@@ -459,7 +459,7 @@ export async function bootBattleArena({
             style="border-left: 4px solid ${esc(sl.color)} !important;">
             <div class="d-flex align-items-center justify-content-between gap-2">
               <div class="text-truncate">
-                <span class="badge rounded-pill me-1" style="background:${esc(sl.color)}">${esc(sl.label)}</span>
+                <span class="badge rounded-pill me-1 fw-semibold" style="background:${esc(sl.color)};color:${contrastTextColor(sl.color)}">${esc(sl.label)}</span>
                 <strong class="text-light small">${esc(sl.userName)}</strong>
                 ${isWinner ? '<span class="ms-1" title="Pemenang">🏆</span>' : ""}
               </div>
