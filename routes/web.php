@@ -14,6 +14,10 @@ Route::redirect('/simulator', '/');
 
 // Simulator JSON APIs
 Route::get('/api/tracks', [SimulatorController::class, 'tracks'])->name('api.tracks');
+Route::get('/api/tracks/{slug}/leaderboard', [SimulatorController::class, 'leaderboard'])->name('api.tracks.leaderboard');
+Route::post('/api/tracks/{slug}/leaderboard', [SimulatorController::class, 'submitLeaderboard'])
+    ->middleware('auth')
+    ->name('api.tracks.leaderboard.submit');
 Route::get('/api/simulator/state', [SimulatorController::class, 'getState'])->name('api.simulator.state.get');
 Route::post('/api/simulator/state', [SimulatorController::class, 'saveState'])->name('api.simulator.state.save');
 

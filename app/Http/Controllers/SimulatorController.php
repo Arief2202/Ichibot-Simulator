@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Battle;
 use App\Models\Track;
+use App\Models\TrackLeaderboard;
 use App\Models\UserSimulatorState;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -147,5 +148,141 @@ class SimulatorController extends Controller
             'ok' => true,
             'updated_at' => $record->updated_at?->toIso8601String(),
         ]);
+    }
+
+    public function leaderboard(Request $request, string $slug): JsonResponse
+    {
+        $track = Track::where('slug', $slug)->first();
+        if (! $track || ! Schema::hasTable('track_leaderboards')) {
+            return response()->json([
+                'track_slug' => $slug,
+                'authenticated' => (bool) $request->user(),
+                'total_entries' => 0,
+                'limit' => 5,
+                'top' => [],
+                'my_entry' => null,
+            ]);
+        }
+
+        return response()->json($this->buildLeaderboardPayload($track, $request->user()?->id));
+    }
+
+    public function submitLeaderboard(Request $request, string $slug): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user) {
+            return response()->json(['ok' => false, 'message' => 'Login terlebih dahulu untuk masuk leaderboard.'], 401);
+        }
+
+        $track = Track::where('slug', $slug)->first();
+        if (! $track) {
+            return response()->json(['ok' => false, 'message' => 'Lintasan tidak ditemukan.'], 404);
+        }
+
+        $validated = $request->validate([
+            'time_ms' => ['required', 'integer', 'min:300', 'max:600000'],
+            'start_id' => ['nullable', 'string', 'max:32'],
+            'plan_no' => ['nullable', 'integer', 'min:1', 'max:9'],
+        ]);
+
+        $newTimeMs = (int) $validated['time_ms'];
+        $existing = TrackLeaderboard::where('track_id', $track->id)
+            ->where('user_id', $user->id)
+            ->first();
+
+        $previousBestMs = $existing?->best_time_ms;
+        $improved = false;
+
+        if (! $existing || $newTimeMs < $existing->best_time_ms) {
+            $improved = true;
+            TrackLeaderboard::updateOrCreate(
+                ['track_id' => $track->id, 'user_id' => $user->id],
+                [
+                    'best_time_ms' => $newTimeMs,
+                    'start_id' => $validated['start_id'] ?? null,
+                    'plan_no' => isset($validated['plan_no']) ? (int) $validated['plan_no'] : null,
+                    'achieved_at' => now(),
+                ]
+            );
+        }
+
+        $payload = $this->buildLeaderboardPayload($track, $user->id);
+
+        return response()->json([
+            'ok' => true,
+            'improved' => $improved,
+            'previous_best_ms' => $previousBestMs,
+            'best_time_ms' => $payload['my_entry']['best_time_ms'] ?? $newTimeMs,
+            'rank' => $payload['my_entry']['rank'] ?? null,
+            'leaderboard' => $payload,
+        ]);
+    }
+
+    private function buildLeaderboardPayload(Track $track, ?int $userId): array
+    {
+        $limit = 5;
+        $topRows = TrackLeaderboard::with('user:id,name,username,team_name')
+            ->where('track_id', $track->id)
+            ->orderBy('best_time_ms')
+            ->orderBy('id')
+            ->limit($limit)
+            ->get();
+
+        $top = [];
+        foreach ($topRows as $idx => $row) {
+            $top[] = [
+                'rank' => $idx + 1,
+                'user_id' => $row->user_id,
+                'name' => $row->user?->name ?? 'Peserta',
+                'team_name' => $row->user?->team_name,
+                'best_time_ms' => (int) $row->best_time_ms,
+                'start_id' => $row->start_id,
+                'plan_no' => $row->plan_no,
+                'is_me' => $userId !== null && (int) $row->user_id === $userId,
+            ];
+        }
+
+        $totalEntries = TrackLeaderboard::where('track_id', $track->id)->count();
+        $myEntry = null;
+
+        if ($userId !== null) {
+            $mine = TrackLeaderboard::with('user:id,name,username,team_name')
+                ->where('track_id', $track->id)
+                ->where('user_id', $userId)
+                ->first();
+
+            if ($mine) {
+                $betterCount = TrackLeaderboard::where('track_id', $track->id)
+                    ->where(function ($q) use ($mine) {
+                        $q->where('best_time_ms', '<', $mine->best_time_ms)
+                            ->orWhere(function ($q2) use ($mine) {
+                                $q2->where('best_time_ms', $mine->best_time_ms)
+                                    ->where('id', '<', $mine->id);
+                            });
+                    })
+                    ->count();
+
+                $myEntry = [
+                    'rank' => $betterCount + 1,
+                    'user_id' => $mine->user_id,
+                    'name' => $mine->user?->name ?? 'Anda',
+                    'team_name' => $mine->user?->team_name,
+                    'best_time_ms' => (int) $mine->best_time_ms,
+                    'start_id' => $mine->start_id,
+                    'plan_no' => $mine->plan_no,
+                    'is_me' => true,
+                ];
+            }
+        }
+
+        return [
+            'track_slug' => $track->slug,
+            'track_name' => $track->name,
+            'authenticated' => $userId !== null,
+            'total_entries' => $totalEntries,
+            'limit' => $limit,
+            'top' => $top,
+            'my_entry' => $myEntry,
+        ];
     }
 }

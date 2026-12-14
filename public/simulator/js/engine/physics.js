@@ -4,7 +4,7 @@
  */
 import {
   Firmware,
-  SENSOR_BOARD,
+  SENSOR_LAYOUT,
   INDEX_PER_PLAN,
   MAX_NUM_CP,
   PLAN_NAME_MAX,
@@ -257,8 +257,135 @@ export class RobotPhysics {
   }
 }
 
+export function collectMissedWaypoints(comp) {
+  if (!comp || !Array.isArray(comp.steps) || !Array.isArray(comp.cfg?.waypoints)) {
+    return [];
+  }
+  const wps = comp.cfg.waypoints;
+  const startIdx = Math.max(0, Number(comp.reached) || 0);
+  const endIdx = comp.shortcutAt > 0
+    ? Math.min(comp.steps.length, comp.shortcutAt - 1)
+    : comp.steps.length;
+
+  const result = [];
+  for (let sIdx = startIdx; sIdx < endIdx; sIdx++) {
+    const group = comp.steps[sIdx] || [];
+    for (const wpIdx of group) {
+      const wp = wps[wpIdx];
+      if (!wp) continue;
+      result.push({
+        step: sIdx + 1,
+        x: Math.round(wp.x * 10) / 10,
+        y: Math.round(wp.y * 10) / 10,
+        r: Math.round((Number(wp.r) || 45) * 10) / 10,
+        next: sIdx === startIdx,
+        kind: "missed",
+      });
+    }
+  }
+
+  // Sertakan titik yang terlanjur disentuh (dipotong) dalam warna merah
+  if (comp.shortcutAt > 0) {
+    const hitIdx = Number(comp.shortcutPick);
+    const hitWp = Number.isInteger(hitIdx) && hitIdx >= 0 && wps[hitIdx]
+      ? wps[hitIdx]
+      : wps[(comp.steps[comp.shortcutAt - 1] || [])[0]];
+    if (hitWp) {
+      result.push({
+        step: comp.shortcutAt,
+        x: Math.round(hitWp.x * 10) / 10,
+        y: Math.round(hitWp.y * 10) / 10,
+        r: Math.round((Number(hitWp.r) || 45) * 10) / 10,
+        next: false,
+        kind: "shortcut",
+      });
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Deteksi otomatis posisi Checkpoint dinamis terhadap urutan waypoint jalur (1..N).
+ * Menggunakan proyeksi posisi bar sensor depan (130mm di depan poros roda) + keselarasan
+ * arah hadap (heading) ke setiap segmen berurutan [Start -> #1 -> #2 -> ... -> #N (-> Finish)].
+ * Mengembalikan jumlah point sebelum checkpoint (0..N) yang langsung dianggap sukses.
+ */
+export function estimateCheckpointReached(comp, startPose, originStart = null) {
+  if (!comp || !Array.isArray(comp.steps) || comp.steps.length === 0 || !startPose) {
+    return 0;
+  }
+  const wps = comp.cfg?.waypoints || [];
+  const steps = comp.steps;
+
+  // Simpan semua titik aktual tiap step (mendukung penuh cabang OR dengan beberapa titik per step)
+  const stepGroups = steps.map((group) =>
+    group.map((idx) => wps[idx]).filter(Boolean)
+  );
+
+  const heading = Number(startPose.heading) || 0;
+  const dirX = Math.cos(heading);
+  const dirY = Math.sin(heading);
+  const sensorX = startPose.x + dirX * 130;
+  const sensorY = startPose.y + dirY * 130;
+
+  const segments = [];
+  if (originStart && stepGroups[0]?.length) {
+    for (const b of stepGroups[0]) {
+      segments.push({ a: originStart, b, reachedBefore: 0 });
+    }
+  }
+  for (let i = 0; i < stepGroups.length - 1; i++) {
+    const gA = stepGroups[i] || [];
+    const gB = stepGroups[i + 1] || [];
+    for (const a of gA) {
+      for (const b of gB) {
+        segments.push({ a, b, reachedBefore: i + 1 });
+      }
+    }
+  }
+  const fin = comp.cfg?.finish;
+  const lastGroup = stepGroups[stepGroups.length - 1] || [];
+  if (fin && fin.a && fin.b && lastGroup.length) {
+    const finMid = { x: (fin.a.x + fin.b.x) / 2, y: (fin.a.y + fin.b.y) / 2 };
+    for (const a of lastGroup) {
+      segments.push({ a, b: finMid, reachedBefore: stepGroups.length });
+    }
+  }
+
+  let bestScore = Infinity;
+  let bestReached = 0;
+
+  for (const seg of segments) {
+    const dx = seg.b.x - seg.a.x;
+    const dy = seg.b.y - seg.a.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-3) continue;
+
+    const rawT = ((sensorX - seg.a.x) * dx + (sensorY - seg.a.y) * dy) / (len * len);
+    const t = Math.max(0, Math.min(1, rawT));
+    const qx = seg.a.x + t * dx;
+    const qy = seg.a.y + t * dy;
+    const dist = Math.hypot(sensorX - qx, sensorY - qy);
+
+    const segUx = dx / len;
+    const segUy = dy / len;
+    const cosAng = dirX * segUx + dirY * segUy;
+    const headingPenalty = (1 - cosAng) * 90;
+    const endpointPenalty = (rawT < -0.05 || rawT > 1.05) ? 12 : 0;
+    const score = dist + headingPenalty + endpointPenalty;
+
+    if (score < bestScore) {
+      bestScore = score;
+      bestReached = seg.reachedBefore;
+    }
+  }
+
+  return Math.max(0, Math.min(steps.length, bestReached));
+}
+
 export class SimulationRunner {
-  constructor(track, plans, settings, physics, activePlan) {
+  constructor(track, plans, settings, physics, activePlan, opts = {}) {
     this.track = track;
     this.plans = plans;
     this.settings = settings;
@@ -278,7 +405,8 @@ export class SimulationRunner {
     this.trail = [];
     this.competition = null;
     this.comp = null;
-    this.fromCheckpoint = false;
+    this.fromCheckpoint = Boolean(opts.fromCheckpoint);
+    this.originStart = opts.originStart || track.start;
     this.laps = [];
     this.lastLapMs = 0;
     this.lastSide = 0;
@@ -317,10 +445,7 @@ export class SimulationRunner {
     this.trail = [];
     this.laps = [];
     this.lastSide = 0;
-    const compCfg = this.effectiveCompetitionConfig();
-    this.comp = compCfg && this.countsForCompetition()
-      ? new CompetitionTracker(compCfg)
-      : null;
+    this.comp = this.createCompetitionTracker();
   }
 
   effectiveCompetitionConfig() {
@@ -335,14 +460,25 @@ export class SimulationRunner {
   }
 
   countsForCompetition() {
-    return !this.fromCheckpoint && (this.plans[this.activePlan]?.settings.selectedCp ?? 0) === 0;
+    return Boolean(this.effectiveCompetitionConfig());
+  }
+
+  createCompetitionTracker() {
+    const compCfg = this.effectiveCompetitionConfig();
+    if (!compCfg) return null;
+    const tracker = new CompetitionTracker(compCfg);
+    if (this.fromCheckpoint) {
+      const preReached = estimateCheckpointReached(tracker, this.track.start, this.originStart);
+      tracker.reached = preReached;
+      tracker.picks = tracker.steps.slice(0, preReached).map((g) => g[0] ?? 0);
+    }
+    return tracker;
   }
 
   setCompetition(cfg) {
     this.competition = cfg;
     if (!this.running) {
-      const compCfg = this.effectiveCompetitionConfig();
-      this.comp = compCfg && this.countsForCompetition() ? new CompetitionTracker(compCfg) : null;
+      this.comp = this.createCompetitionTracker();
     }
   }
 
@@ -352,10 +488,7 @@ export class SimulationRunner {
       this.reset();
     }
     this.newRunVariation();
-    const compCfg = this.effectiveCompetitionConfig();
-    this.comp = compCfg && this.countsForCompetition()
-      ? new CompetitionTracker(compCfg)
-      : null;
+    this.comp = this.createCompetitionTracker();
     this.fw.exitRequested = false;
     this.gen = this.fw.run();
     this.fwWake = this.timeMs;
@@ -502,6 +635,8 @@ export class SimulationRunner {
       lostLine: this.fw.lostLine,
       reason,
       shortcut: Boolean(extra.shortcut),
+      wpReached: this.comp ? this.comp.reached : 0,
+      wpTotal: this.comp ? this.comp.steps.length : 0,
       ...extra,
     };
   }
@@ -571,8 +706,9 @@ export class SimulationRunner {
   trackCompetition(pos) {
     if (!this.comp) return;
     const toWorld = ([bx, by]) => this.phys.bodyToWorld(bx, by);
+    const sensorWorldPts = SENSOR_LAYOUT.map(({ x, y }) => this.phys.bodyToWorld(x, y));
     this.comp.update(
-      SENSOR_BOARD.map(toWorld),
+      sensorWorldPts,
       ROBOT_FOOTPRINT_MM.map(toWorld),
       pos,
       this.timeMs - this.runStartMs
@@ -585,9 +721,10 @@ export class SimulationRunner {
     if (this.comp && this.comp.shortcutAt > 0) {
       const expectedStep = this.comp.reached + 1;
       const skippedTo = this.comp.shortcutAt;
+      const missedWaypoints = collectMissedWaypoints(this.comp);
       const msg = `SHORTCUT TERDETEKSI! Robot memotong jalur ke titik #${skippedTo} sebelum melewati titik #${expectedStep}.`;
       this.stop();
-      this.finish(msg, { shortcut: true, expectedStep, skippedTo, totalSteps: this.comp.steps.length });
+      this.finish(msg, { shortcut: true, expectedStep, skippedTo, totalSteps: this.comp.steps.length, missedWaypoints });
       return;
     }
     const b = this.track.bounds;
@@ -611,9 +748,10 @@ export class SimulationRunner {
         if (this.comp && this.comp.reached < this.comp.steps.length) {
           const expectedStep = this.comp.reached + 1;
           const totalSteps = this.comp.steps.length;
+          const missedWaypoints = collectMissedWaypoints(this.comp);
           const msg = `SHORTCUT TERDETEKSI! Robot mencapai Finish sebelum menyelesaikan urutan jalur (${this.comp.reached}/${totalSteps} titik, belum melewati titik #${expectedStep}).`;
           this.stop();
-          this.finish(msg, { shortcut: true, expectedStep, totalSteps });
+          this.finish(msg, { shortcut: true, expectedStep, totalSteps, missedWaypoints });
           return;
         }
         this.laps.push(this.timeMs - this.lastLapMs);

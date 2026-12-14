@@ -284,7 +284,7 @@ body {
 /* Mobile-only: LCD + 6 tombol robot + pilihan Start fixed di bawah layar */
 @media (max-width: 991.98px) {
   .sim-shell.mobile-lcd-docked {
-    padding-bottom: 270px;
+    padding-bottom: 295px;
   }
 
   #robotLcdPanel {
@@ -343,6 +343,61 @@ body {
   padding: 0.15rem 0.45rem;
   font-size: 0.72rem;
   border-radius: 0.3rem;
+}
+
+/* Per-Track Leaderboard */
+.sim-lb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sim-lb-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.32rem 0.5rem;
+  border-radius: 0.45rem;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.8rem;
+}
+
+.sim-lb-row.sim-lb-me {
+  background: rgba(14, 165, 233, 0.16);
+  border-color: rgba(56, 189, 248, 0.5);
+}
+
+.sim-lb-rank {
+  min-width: 34px;
+  font-family: "JetBrains Mono", monospace;
+  font-weight: 700;
+  font-size: 0.76rem;
+  color: #94a3b8;
+}
+
+.sim-lb-rank.sim-lb-gold { color: #fbbf24; }
+.sim-lb-rank.sim-lb-silver { color: #e2e8f0; }
+.sim-lb-rank.sim-lb-bronze { color: #f59e0b; }
+
+.sim-lb-name {
+  flex: 1;
+  min-width: 0;
+  color: #f8fafc;
+  font-weight: 500;
+}
+
+.sim-lb-time {
+  color: #34d399;
+  font-weight: 700;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.sim-lb-divider {
+  border: 0;
+  border-top: 1px dashed rgba(148, 163, 184, 0.45);
+  margin: 0.35rem 0.25rem;
 }
 
 .form-label-xs {

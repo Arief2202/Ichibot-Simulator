@@ -35,9 +35,65 @@
         </div>
       @endif
 
-      <button id="btnFullscreen" type="button" class="btn btn-sm btn-outline-secondary ms-auto" title="Layar penuh">
-        <i class="bi bi-arrows-fullscreen"></i>
-      </button>
+      <div class="ms-auto d-flex align-items-center gap-1">
+        <span id="simStatusMsg" class="text-secondary small text-truncate d-none d-xl-inline me-2" style="max-width: 220px; font-size: 0.72rem;"></span>
+
+        {{-- Desktop: Export Excel, Import Excel, Reset Plan X, Reset Factory Setting di sebelah Fullscreen --}}
+        <div class="d-none d-lg-flex align-items-center gap-1">
+          <button type="button" class="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1" data-action="export-excel" title="Export Backup Excel (.xlsx)">
+            <i class="bi bi-file-earmark-spreadsheet"></i>
+            <span>Export Excel</span>
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-light d-inline-flex align-items-center gap-1" data-action="import-excel" title="Import Backup Excel (.xlsx)">
+            <i class="bi bi-file-earmark-arrow-up"></i>
+            <span>Import Excel</span>
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-info d-inline-flex align-items-center gap-1" data-action="reset-plan" title="Reset hanya Plan yang sedang aktif">
+            <i class="bi bi-arrow-counterclockwise"></i>
+            <span class="js-reset-plan-label">Reset Plan 1</span>
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-warning d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#resetDefaultModal" title="Kembalikan semua Plan &amp; Setting ke bawaan pabrik">
+            <i class="bi bi-arrow-repeat"></i>
+            <span>Reset Factory Setting</span>
+          </button>
+        </div>
+
+        {{-- Mobile: Dropdown Menu di sebelah Fullscreen --}}
+        <div class="dropdown d-lg-none">
+          <button class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Menu Backup &amp; Reset">
+            <i class="bi bi-three-dots-vertical"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end dropdown-menu-dark border-secondary shadow small">
+            <li>
+              <button type="button" class="dropdown-item d-flex align-items-center gap-2 text-success" data-action="export-excel">
+                <i class="bi bi-file-earmark-spreadsheet"></i> Export Excel
+              </button>
+            </li>
+            <li>
+              <button type="button" class="dropdown-item d-flex align-items-center gap-2" data-action="import-excel">
+                <i class="bi bi-file-earmark-arrow-up"></i> Import Excel
+              </button>
+            </li>
+            <li><hr class="dropdown-divider border-secondary"></li>
+            <li>
+              <button type="button" class="dropdown-item d-flex align-items-center gap-2 text-info" data-action="reset-plan">
+                <i class="bi bi-arrow-counterclockwise"></i> <span class="js-reset-plan-label">Reset Plan 1</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="dropdown-item d-flex align-items-center gap-2 text-warning" data-bs-toggle="modal" data-bs-target="#resetDefaultModal">
+                <i class="bi bi-arrow-repeat"></i> Reset Factory Setting
+              </button>
+            </li>
+          </ul>
+        </div>
+
+        <input id="inputImportExcel" type="file" accept=".xlsx,.xls" class="d-none">
+
+        <button id="btnFullscreen" type="button" class="btn btn-sm btn-outline-secondary" title="Layar penuh">
+          <i class="bi bi-arrows-fullscreen"></i>
+        </button>
+      </div>
     </div>
 
     {{-- Main Workspace: Kiri (Lintasan Canvas + Kontrol), Kanan (UI Robot / Tabel Plan) --}}
@@ -52,11 +108,13 @@
             <div id="pesertaCountdownNum" class="fw-bold font-mono text-warning" style="font-size: 5rem; line-height: 1; text-shadow: 0 6px 24px rgba(0,0,0,0.9);">3</div>
           </div>
 
-          {{-- Overlay Hasil Stop --}}
-          <div id="stopResultOverlay" class="sim-stop-overlay p-3 text-center d-none">
-            <div class="text-uppercase text-secondary" style="font-size: 0.7rem; letter-spacing: 0.12em;">Robot Stop At</div>
+          {{-- Overlay Hasil Stop (auto-hide 2.5 detik + tombol tutup) --}}
+          <div id="stopResultOverlay" class="sim-stop-overlay p-3 pt-2 text-center d-none">
+            <button id="btnCloseStopOverlay" type="button" class="btn-close btn-close-white position-absolute top-0 end-0 m-2" style="font-size: 0.65rem;" aria-label="Tutup"></button>
+            <div class="text-uppercase text-secondary px-3" style="font-size: 0.7rem; letter-spacing: 0.12em;">Robot Stop At</div>
             <div id="stopTimeText" class="font-mono fs-3 fw-bold mt-1">0.00 s</div>
             <div id="stopPlanText" class="font-mono small text-light-emphasis">P1 · I:000</div>
+            <div id="stopWaypointText" class="font-mono small text-info mt-1 d-none">Point terlewati 0/0</div>
             <div id="stopReasonText" class="small fw-semibold text-success mt-1">Plan selesai</div>
           </div>
 
@@ -165,8 +223,22 @@
 
           {{-- Panel Layar Robot (LCD 128x128 + 6 Tombol Fisik) & Mobile Free Move Controller --}}
           <div id="robotLcdPanel" class="sim-robot-housing">
-            {{-- Mode Normal: LCD + 6 Tombol Fisik + Start/Speed/FreeMove --}}
+            {{-- Mode Normal: Progres Point + LCD + 6 Tombol Fisik + Start/Speed/FreeMove --}}
             <div id="robotLcdNormalView">
+              {{-- Bar Atas Interface: Point terlewati (Mobile & Desktop) + Tombol Icon Leaderboard (Mobile kanan atas) --}}
+              <div id="robotHudBar" class="d-flex align-items-center justify-content-between gap-2 mb-2 pb-1 border-bottom border-secondary-subtle">
+                <div id="waypointProgressWrap" class="d-none d-flex align-items-center justify-content-lg-center gap-1 flex-grow-1">
+                  <i class="bi bi-geo-alt-fill text-info" style="font-size: 0.78rem;"></i>
+                  <span class="text-secondary" style="font-size: 0.78rem;">Point terlewati</span>
+                  <strong id="waypointProgressText" class="font-mono text-light" style="font-size: 0.82rem;">0/0</strong>
+                </div>
+                <button id="btnOpenMobileLeaderboard" type="button"
+                  class="btn btn-xs btn-dark border-warning text-warning d-lg-none ms-auto d-inline-flex align-items-center gap-1"
+                  title="Lihat Leaderboard Lintasan">
+                  <i class="bi bi-trophy-fill"></i>
+                </button>
+              </div>
+
               <div class="d-flex align-items-center justify-content-center gap-2">
                 <div class="d-flex flex-column align-items-end gap-2">
                   <button type="button" class="sim-phys-btn" data-robot-btn="UPL">UPL</button>
@@ -290,26 +362,22 @@
             <div id="planEditorContainer"></div>
           </div>
 
-          {{-- Waktu per Putaran (khusus lintasan bergaris finish) --}}
-          <div id="lapTimesCard" class="d-none rounded border border-secondary-subtle bg-dark bg-opacity-50 p-2 small">
-            <div class="text-secondary mb-1" style="font-size: 0.72rem;">Waktu per putaran</div>
-            <div id="lapTimesList" class="font-mono"></div>
+          {{-- Leaderboard Lintasan (Desktop: tampil leluasa di bawah card interface robot) --}}
+          <div id="leaderboardCard" class="d-none d-lg-flex flex-column rounded border border-secondary-subtle bg-dark bg-opacity-50 p-2">
+            <div class="d-flex align-items-center justify-content-between gap-2 pb-2 mb-1 border-bottom border-secondary-subtle">
+              <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-trophy-fill text-warning"></i>
+                <span class="fw-semibold small text-light">Leaderboard Top 5</span>
+              </div>
+              <div class="d-flex align-items-center gap-2">
+                <span id="lbDesktopTotal" class="badge text-bg-dark border border-secondary-subtle text-secondary font-mono" style="font-size: 0.68rem;">0 peserta</span>
+                <button id="btnRefreshLeaderboard" type="button" class="btn btn-xs btn-outline-secondary" title="Muat ulang leaderboard">
+                  <i class="bi bi-arrow-clockwise"></i>
+                </button>
+              </div>
+            </div>
+            <div id="lbDesktopBody" class="sim-lb-list"></div>
           </div>
-        </div>
-
-        {{-- Footer Panel Kanan: Backup JSON & Reset Data Bawaan --}}
-        <div class="p-2 border-top border-secondary-subtle d-flex flex-wrap align-items-center gap-2 small">
-          <button id="btnExportJson" type="button" class="btn btn-xs btn-outline-light">
-            <i class="bi bi-download me-1"></i>Export JSON
-          </button>
-          <button id="btnImportJson" type="button" class="btn btn-xs btn-outline-light">
-            <i class="bi bi-upload me-1"></i>Import JSON
-          </button>
-          <input id="inputImportJson" type="file" accept=".json" class="d-none">
-          <button type="button" class="btn btn-xs btn-outline-warning" data-bs-toggle="modal" data-bs-target="#resetDefaultModal">
-            Data bawaan
-          </button>
-          <span id="simStatusMsg" class="text-secondary ms-auto" style="font-size: 0.72rem;">Tersimpan otomatis di browser.</span>
         </div>
       </aside>
     </div>
@@ -481,14 +549,20 @@
             </div>
             <div>
               <div class="fw-semibold text-light mb-1">Robot memotong jalur lintasan (Shortcut)!</div>
-              <p id="shortcutWarningMessage" class="small text-secondary mb-0">
+              <p id="shortcutWarningMessage" class="small text-secondary mb-2">
                 Robot melewati jalur tidak sesuai urutan lintasan dari Start menuju Finish. Silakan tekan Reset / Retry dan jalankan ulang.
               </p>
+              <div class="small text-warning d-flex align-items-center gap-1">
+                <i class="bi bi-geo-alt-fill"></i>
+                <span>Titik jalur yang terlewat ditandai pada lintasan — klik <strong>Lihat Jalur</strong> untuk melihat posisinya.</span>
+              </div>
             </div>
           </div>
         </div>
         <div class="modal-footer border-secondary py-2">
-          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Tutup</button>
+          <button type="button" class="btn btn-sm btn-outline-warning" data-bs-dismiss="modal">
+            <i class="bi bi-eye me-1"></i>Lihat Jalur
+          </button>
           <button id="btnShortcutRetry" type="button" class="btn btn-sm btn-danger fw-semibold" data-bs-dismiss="modal">
             <i class="bi bi-arrow-counterclockwise me-1"></i>Reset ke Start
           </button>
@@ -497,20 +571,59 @@
     </div>
   </div>
 
-  {{-- Modal Konfirmasi Reset Data Bawaan --}}
+  {{-- Modal Leaderboard (Mobile) --}}
+  <div class="modal fade" id="leaderboardModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content bg-dark text-light border-secondary shadow-lg">
+        <div class="modal-header border-secondary py-2">
+          <h6 id="lbMobileTitle" class="modal-title fw-semibold small d-flex align-items-center gap-1">
+            <i class="bi bi-trophy-fill text-warning me-1"></i>Leaderboard · {{ $trackName }}
+          </h6>
+          <div class="d-flex align-items-center gap-2 ms-auto">
+            <span id="lbMobileTotal" class="badge text-bg-dark border border-secondary text-secondary font-mono" style="font-size: 0.68rem;">0 peserta</span>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+          </div>
+        </div>
+        <div class="modal-body p-2">
+          <div id="lbMobileBody" class="sim-lb-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {{-- Modal Konfirmasi Reset Plan Aktif --}}
+  <div class="modal fade" id="resetPlanModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
+      <div class="modal-content bg-dark text-light border-secondary">
+        <div class="modal-header border-secondary py-2">
+          <h6 id="resetPlanModalTitle" class="modal-title">Reset Plan 1?</h6>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div id="resetPlanModalBody" class="modal-body small text-secondary">
+          Semua index, pengaturan, dan checkpoint pada Plan ini akan dikembalikan ke setelan kosong awal. Plan lainnya tidak berubah.
+        </div>
+        <div class="modal-footer border-secondary py-2">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+          <button id="btnConfirmResetPlan" type="button" class="btn btn-sm btn-info text-dark fw-semibold">Ya, Reset Plan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {{-- Modal Konfirmasi Reset Factory Setting --}}
   <div class="modal fade" id="resetDefaultModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-sm modal-dialog-centered">
       <div class="modal-content bg-dark text-light border-secondary">
         <div class="modal-header border-secondary py-2">
-          <h6 class="modal-title">Kembalikan data bawaan?</h6>
+          <h6 class="modal-title">Reset Factory Setting?</h6>
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
         <div class="modal-body small text-secondary">
-          Semua Plan (P1–P9) dan setting robot di browser ini akan dikembalikan ke contoh bawaan.
+          Semua Plan (P1–P9) dan setting robot akan dikembalikan ke setelan pabrik (factory default).
         </div>
         <div class="modal-footer border-secondary py-2">
           <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
-          <button id="btnConfirmResetDefault" type="button" class="btn btn-sm btn-danger fw-semibold">Ya, kembalikan</button>
+          <button id="btnConfirmResetDefault" type="button" class="btn btn-sm btn-danger fw-semibold">Ya, Reset Factory</button>
         </div>
       </div>
     </div>
@@ -521,6 +634,7 @@
   <script src="{{ asset('vendor/datatables/dataTables.min.js') }}"></script>
   <script src="{{ asset('vendor/datatables/dataTables.bootstrap5.min.js') }}"></script>
   <script src="{{ asset('vendor/datatables/dt-id.js') }}"></script>
+  <script src="{{ asset('vendor/xlsx/xlsx.full.min.js') }}"></script>
   @if (! empty($battleConfig))
     <script type="module">
       import { bootBattlePeserta } from "{{ asset('simulator/js/battle-peserta.js') }}";

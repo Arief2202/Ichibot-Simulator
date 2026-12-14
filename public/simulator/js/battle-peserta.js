@@ -9,11 +9,14 @@
  * - Timer terus berjalan sejak Panitia tekan Start, tidak reset saat retry, dan berhenti hanya saat Finish!
  */
 import { fetchActiveTracks, TRACKS } from "./engine/tracks.js";
+import { emptyPlan } from "./engine/firmware.js";
 import { RobotUi } from "./engine/robot-ui.js";
-import { STORAGE_KEY, parseSavedState } from "./engine/physics.js";
+import { STORAGE_KEY, createDefaultState, parseSavedState } from "./engine/physics.js";
 import { renderArena } from "./engine/renderer.js";
 import { LcdPanelController } from "./ui/lcd-panel.js";
 import { PlanEditorController, populatePlanEditorModalOptions } from "./ui/plan-editor.js";
+import { downloadExcelBackup, importExcelBackup } from "./ui/excel-backup.js";
+import { TrackLeaderboardController } from "./ui/leaderboard.js";
 
 const ZOOM_MIN = 1;
 const ZOOM_MAX = 12;
@@ -74,6 +77,16 @@ export async function bootBattlePeserta(config) {
   let raceElapsedMs = 0;
   let countdownRemainMs = 0;
   let winnerSlot = null;
+  let shortcutMissedWaypoints = [];
+  let stopOverlayTimer = null;
+  let lastStopOverlayKey = "";
+
+  function hideStopOverlay() {
+    clearTimeout(stopOverlayTimer);
+    stopOverlayTimer = null;
+    $("stopResultOverlay")?.classList.add("d-none");
+  }
+  $("btnCloseStopOverlay")?.addEventListener("click", hideStopOverlay);
 
   // Render cache for ALL robots shown in battle preview (index 0 = my robot for zoom focus!)
   const remoteSlots = new Map();
@@ -130,6 +143,22 @@ export async function bootBattlePeserta(config) {
     if (el) el.textContent = msg;
   };
 
+  const leaderboard = new TrackLeaderboardController({
+    csrfToken: config.csrfToken || "",
+    isAuthenticated: Boolean(config.isAuthenticated),
+    onToast: showToast,
+  });
+  let lastSubmittedFinishKey = "";
+
+  const syncResetPlanLabel = () => {
+    const planNo = (state.activePlan ?? 0) + 1;
+    document.querySelectorAll(".js-reset-plan-label").forEach((el) => {
+      el.textContent = `Reset Plan ${planNo}`;
+    });
+  };
+  syncResetPlanLabel();
+  leaderboard.load(track.id);
+
   // 3. WebSocket Connection to Panitia Room
   let ws = null;
   let wsConnected = false;
@@ -167,6 +196,9 @@ export async function bootBattlePeserta(config) {
     if ((action === "start" || action === "retry") && raceStatus !== "active") {
       showToast("Belum bisa start! Menunggu Panitia menekan Start Race.");
       return;
+    }
+    if (action === "reset" || action === "start" || action === "retry") {
+      shortcutMissedWaypoints = [];
     }
     sendWs({ type: "cmd", slotId: mySlotId, action });
   }
@@ -251,6 +283,7 @@ export async function bootBattlePeserta(config) {
           return;
         }
         if (msg.event === "shortcut" && (!msg.targetSlot || msg.targetSlot === mySlotId)) {
+          shortcutMissedWaypoints = Array.isArray(msg.missedWaypoints) ? msg.missedWaypoints : [];
           showShortcutWarning(msg.message);
           showToast(msg.message || "SHORTCUT TERDETEKSI!");
           return;
@@ -294,6 +327,15 @@ export async function bootBattlePeserta(config) {
           r.finishMs = s.finishMs ?? null;
           r.retryCount = Number(s.retryCount) || 0;
           r.errorReason = s.errorReason || null;
+          r.wpReached = Number(s.wpReached) || 0;
+          r.wpTotal = Number(s.wpTotal) || 0;
+          if (s.slotId === mySlotId) {
+            if (r.status === "error" && Array.isArray(s.missedWaypoints) && s.missedWaypoints.length > 0) {
+              shortcutMissedWaypoints = s.missedWaypoints;
+            } else if (r.status !== "error") {
+              shortcutMissedWaypoints = [];
+            }
+          }
 
           const nextPose = { x: Number(s.x), y: Number(s.y), heading: Number(s.heading) };
           const seqChanged = r.trailResetSeq !== -1 && s.trailResetSeq !== r.trailResetSeq;
@@ -350,6 +392,7 @@ export async function bootBattlePeserta(config) {
     activePlan: () => state.activePlan,
     setActivePlan: (idx) => {
       state.activePlan = idx;
+      syncResetPlanLabel();
       persistState();
       if (activeView === "table") planEditor.render();
     },
@@ -440,6 +483,9 @@ export async function bootBattlePeserta(config) {
   const telTimeEl = $("telTime");
   const telIndexEl = $("telIndex");
   const telPhaseEl = $("telPhase");
+  const wpWrapEl = $("waypointProgressWrap");
+  const wpTextEl = $("waypointProgressText");
+  const hudBarEl = $("robotHudBar");
   const sensorLedDots = $("sensorLedBar") ? Array.from($("sensorLedBar").children) : [];
 
   function syncTelemetryLight() {
@@ -448,6 +494,21 @@ export async function bootBattlePeserta(config) {
     if (telTimeEl) telTimeEl.textContent = fmtSec(me.status === "finished" ? me.finishMs : me.timerMs);
     if (telIndexEl) telIndexEl.textContent = `i:${String(me.indexNow).padStart(3, "0")}`;
     if (telPhaseEl) telPhaseEl.textContent = me.phase || (raceStatus === "waiting" ? "Menunggu Start" : "-");
+    if (wpWrapEl && wpTextEl) {
+      const total = Number(me.wpTotal) || 0;
+      const reached = Number(me.wpReached) || 0;
+      if (total > 0) {
+        wpWrapEl.classList.remove("d-none");
+        hudBarEl?.classList.remove("d-lg-none");
+        wpTextEl.textContent = `${reached}/${total}`;
+        const doneAll = reached >= total;
+        const isSc = me.status === "error" && (shortcutMissedWaypoints.length > 0 || String(me.errorReason || "").includes("SHORTCUT"));
+        wpTextEl.className = `font-mono ${isSc ? "text-warning" : doneAll ? "text-success" : "text-light"}`;
+      } else {
+        wpWrapEl.classList.add("d-none");
+        hudBarEl?.classList.add("d-lg-none");
+      }
+    }
     for (let i = 0; i < 14 && i < sensorLedDots.length; i++) {
       const bitIdx = 13 - i;
       sensorLedDots[i].classList.toggle("on", Boolean((me.sensorBits >> bitIdx) & 1));
@@ -518,20 +579,52 @@ export async function bootBattlePeserta(config) {
     const stopBox = $("stopResultOverlay");
     if (stopBox) {
       if (me && (me.status === "error" || me.status === "finished")) {
-        stopBox.classList.remove("d-none");
-        $("stopTimeText").textContent = fmtSec(me.status === "finished" ? me.finishMs : me.timerMs);
-        $("stopPlanText").textContent = `P${state.activePlan + 1} · I:${String(me.indexNow).padStart(3, "0")} · Retry: ${me.retryCount}`;
-        const reasonEl = $("stopReasonText");
-        if (me.status === "finished") {
-          const isWin = winnerSlot === mySlotId;
-          reasonEl.textContent = isWin ? "🏆 FINISH TERCEPAT!" : "FINISH TANPA ERROR!";
-          reasonEl.className = "small fw-semibold text-success";
+        const isShortcutErr = me.status === "error" && (shortcutMissedWaypoints.length > 0 || String(me.errorReason || "").includes("SHORTCUT"));
+        if (isShortcutErr) {
+          hideStopOverlay();
         } else {
-          reasonEl.textContent = `${me.errorReason || "Error"} — WAJIB RETRY!`;
-          reasonEl.className = "small fw-semibold text-danger";
+          const stopKey = `${me.status}|${me.finishMs ?? ""}|${me.retryCount}|${me.errorReason || ""}`;
+          if (stopKey !== lastStopOverlayKey) {
+            lastStopOverlayKey = stopKey;
+            clearTimeout(stopOverlayTimer);
+            stopBox.classList.remove("d-none");
+            $("stopTimeText").textContent = fmtSec(me.status === "finished" ? me.finishMs : me.timerMs);
+            $("stopPlanText").textContent = `P${state.activePlan + 1} · I:${String(me.indexNow).padStart(3, "0")} · Retry: ${me.retryCount}`;
+            const wpEl = $("stopWaypointText");
+            if (wpEl) {
+              const wpTotal = Number(me.wpTotal) || 0;
+              const wpReached = Number(me.wpReached) || 0;
+              if (wpTotal > 0) {
+                wpEl.classList.remove("d-none");
+                wpEl.textContent = `Point terlewati ${wpReached}/${wpTotal}`;
+                wpEl.className = `font-mono small mt-1 ${wpReached >= wpTotal ? "text-success fw-semibold" : "text-info"}`;
+              } else {
+                wpEl.classList.add("d-none");
+              }
+            }
+            const reasonEl = $("stopReasonText");
+            if (me.status === "finished") {
+              const isWin = winnerSlot === mySlotId;
+              reasonEl.textContent = isWin ? "🏆 FINISH TERCEPAT!" : "FINISH TANPA ERROR!";
+              reasonEl.className = "small fw-semibold text-success";
+              const finKey = `${me.finishMs}|${me.retryCount}`;
+              if (me.finishMs > 0 && finKey !== lastSubmittedFinishKey) {
+                lastSubmittedFinishKey = finKey;
+                leaderboard.submitTime(track.id, me.finishMs, {
+                  startId: mySlotId,
+                  planNo: state.activePlan + 1,
+                });
+              }
+            } else {
+              reasonEl.textContent = `${me.errorReason || "Error"} — WAJIB RETRY!`;
+              reasonEl.className = "small fw-semibold text-danger";
+            }
+            stopOverlayTimer = setTimeout(hideStopOverlay, 2500);
+          }
         }
       } else {
-        stopBox.classList.add("d-none");
+        lastStopOverlayKey = "";
+        hideStopOverlay();
       }
     }
 
@@ -555,6 +648,80 @@ export async function bootBattlePeserta(config) {
     const root = $("simulatorRoot");
     if (!document.fullscreenElement) root?.requestFullscreen?.().catch(() => {});
     else document.exitFullscreen?.().catch(() => {});
+  });
+
+  // Export & Import Excel + Reset Plan X + Reset Factory Setting (desktop & mobile menu, live sync ke Panitia)
+  document.querySelectorAll('[data-action="export-excel"]').forEach((btn) => {
+    btn.addEventListener("click", () => {
+      try {
+        const filename = downloadExcelBackup(state);
+        showToast(`Backup Excel "${filename}" diunduh.`);
+      } catch (err) {
+        console.error("Export Excel error:", err);
+        showToast("Gagal membuat file Excel.");
+      }
+    });
+  });
+  document.querySelectorAll('[data-action="import-excel"]').forEach((btn) => {
+    btn.addEventListener("click", () => $("inputImportExcel")?.click());
+  });
+  $("inputImportExcel")?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const res = importExcelBackup(buf, state, tracks);
+      state = res.state;
+      state.trackId = track.id;
+      state.startId = mySlotId;
+      syncResetPlanLabel();
+      persistState();
+      if (activeView === "table") planEditor.render();
+      showToast(`Backup Excel "${file.name}" berhasil dimuat & disinkronkan.`);
+    } catch (err) {
+      console.error("Import Excel error:", err);
+      showToast(err?.message || "File Excel tidak valid.");
+    }
+    e.target.value = "";
+  });
+
+  document.querySelectorAll('[data-action="reset-plan"]').forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const planNo = (state.activePlan ?? 0) + 1;
+      const planName = state.plans[state.activePlan]?.settings?.planName || `Plan ${planNo}`;
+      const titleEl = $("resetPlanModalTitle");
+      const bodyEl = $("resetPlanModalBody");
+      if (titleEl) titleEl.textContent = `Reset Plan ${planNo}?`;
+      if (bodyEl) {
+        bodyEl.innerHTML = `Semua index, pengaturan, dan checkpoint pada <strong class="text-light">Plan ${planNo} (${planName})</strong> akan dikembalikan ke setelan kosong awal. Plan lainnya tidak berubah.`;
+      }
+      const modalEl = $("resetPlanModal");
+      if (modalEl && window.bootstrap?.Modal) {
+        window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      }
+    });
+  });
+  $("btnConfirmResetPlan")?.addEventListener("click", () => {
+    const planIdx = state.activePlan ?? 0;
+    const planNo = planIdx + 1;
+    const nextPlans = state.plans.slice();
+    nextPlans[planIdx] = emptyPlan(planNo);
+    state.plans = nextPlans;
+    persistState();
+    if (activeView === "table") planEditor.render();
+    showToast(`Plan ${planNo} berhasil di-reset & disinkronkan.`);
+    window.bootstrap?.Modal.getInstance($("resetPlanModal"))?.hide();
+  });
+
+  $("btnConfirmResetDefault")?.addEventListener("click", () => {
+    state = createDefaultState();
+    state.trackId = track.id;
+    state.startId = mySlotId;
+    syncResetPlanLabel();
+    persistState();
+    if (activeView === "table") planEditor.render();
+    showToast("Reset Factory Setting berhasil & disinkronkan.");
+    window.bootstrap?.Modal.getInstance($("resetDefaultModal"))?.hide();
   });
 
   // Zoom controls + wheel & pinch
@@ -699,6 +866,7 @@ export async function bootBattlePeserta(config) {
     renderArena(arenaCanvas, track, renderList, {
       zoom,
       insetBottom: window.innerWidth >= 992 ? 64 * dpr : 0,
+      missedWaypoints: shortcutMissedWaypoints,
       followIndex: 0,
     });
 

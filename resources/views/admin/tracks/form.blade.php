@@ -211,12 +211,17 @@
                 Pilih target di bawah: untuk <b>Start</b> klik &amp; tahan lalu tarik arah robot; untuk <b>Finish per warna</b> (misal Finish Merah / Finish Biru) cukup <b>klik titik ujung A lalu klik titik ujung B</b> melintasi garis finish!
               </div>
             </div>
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
               <span id="previewHoverCoord" class="badge text-bg-dark border border-secondary font-mono small">X: - · Y: -</span>
+              <button type="button" id="btnPreviewPan" class="btn btn-sm btn-outline-info d-inline-flex align-items-center gap-1"
+                title="Mode Free Hand: klik &amp; tahan lalu geser lintasan (atau tahan Spasi / klik tengah mouse)">
+                <i class="bi bi-hand-index-thumb"></i>
+                <span>Free Hand</span>
+              </button>
               <div class="btn-group btn-group-sm">
-                <button type="button" id="previewZoomOut" class="btn btn-outline-secondary" title="Perkecil"><i class="bi bi-zoom-out"></i></button>
-                <button type="button" id="previewZoomFit" class="btn btn-outline-secondary font-mono">Fit</button>
-                <button type="button" id="previewZoomIn" class="btn btn-outline-secondary" title="Perbesar"><i class="bi bi-zoom-in"></i></button>
+                <button type="button" id="previewZoomOut" class="btn btn-outline-secondary" title="Perkecil (Scroll Bawah)"><i class="bi bi-zoom-out"></i></button>
+                <button type="button" id="previewZoomFit" class="btn btn-outline-secondary font-mono" title="Reset Zoom &amp; Posisi (Fit)">Fit</button>
+                <button type="button" id="previewZoomIn" class="btn btn-outline-secondary" title="Perbesar (Scroll Atas)"><i class="bi bi-zoom-in"></i></button>
               </div>
             </div>
           </div>
@@ -241,12 +246,28 @@
                   <button type="button" id="btnWpModeAdd" class="btn btn-xs btn-outline-light fw-semibold">
                     <i class="bi bi-plus-circle me-1"></i>Tambah / Geser Dot
                   </button>
+                  <button type="button" id="btnWpModeInsert" class="btn btn-xs btn-outline-primary fw-semibold"
+                    title="Klik dot (atau klik kanan dot dari mode apa saja) untuk langsung sisipkan / ubah nomor urutnya">
+                    <i class="bi bi-arrow-left-right me-1"></i>Sisip / Ubah #
+                  </button>
+                  <button type="button" id="btnWpModeBranch" class="btn btn-xs btn-outline-warning fw-semibold"
+                    title="Buat cabang OR (beberapa titik bernomor sama — cukup lewati salah satu cabang)">
+                    <i class="bi bi-signpost-split me-1"></i>Cabang OR
+                  </button>
                   <button type="button" id="btnWpModeOrder" class="btn btn-xs btn-outline-success fw-semibold">
                     <i class="bi bi-list-ol me-1"></i>Urutkan (1,2,3…)
                   </button>
                   <button type="button" id="btnWpModeDelete" class="btn btn-xs btn-outline-danger fw-semibold">
                     <i class="bi bi-trash me-1"></i>Hapus Dot
                   </button>
+                  <div class="btn-group btn-group-sm ms-1" role="group">
+                    <button type="button" id="btnWpUndo" class="btn btn-xs btn-outline-secondary" title="Undo (Ctrl+Z)" disabled>
+                      <i class="bi bi-arrow-counterclockwise"></i>
+                    </button>
+                    <button type="button" id="btnWpRedo" class="btn btn-xs btn-outline-secondary" title="Redo (Ctrl+Y)" disabled>
+                      <i class="bi bi-arrow-clockwise"></i>
+                    </button>
+                  </div>
                 </div>
 
                 <div class="d-flex flex-wrap align-items-center gap-1">
@@ -274,14 +295,14 @@
               </div>
             </div>
 
-            {{-- Scrollable / Zoomable Canvas Box --}}
-            <div id="previewCanvasWrap" class="position-relative rounded border border-secondary-subtle overflow-auto d-flex align-items-center justify-content-center"
-              style="background: #111827; min-height: 300px; max-height: 68vh;">
-              <div id="previewEmptyHint" class="text-center text-secondary p-4 small {{ $track->image_path ? 'd-none' : '' }}">
+            {{-- Zoomable & Pannable Corel-Style Viewport Canvas --}}
+            <div id="previewCanvasWrap" class="position-relative rounded border border-secondary-subtle overflow-hidden"
+              style="background: #111827; height: 62vh; min-height: 360px; user-select: none; touch-action: none;">
+              <div id="previewEmptyHint" class="position-absolute top-50 start-50 translate-middle text-center text-secondary p-4 small {{ $track->image_path ? 'd-none' : '' }}">
                 <i class="bi bi-image fs-2 d-block mb-1"></i>
                 Upload gambar lintasan terlebih dahulu untuk melihat preview dan menempatkan titik Start &amp; Finish secara visual.
               </div>
-              <canvas id="trackPreviewCanvas" class="{{ $track->image_path ? '' : 'd-none' }}" style="cursor: crosshair; display: block;"></canvas>
+              <canvas id="trackPreviewCanvas" class="{{ $track->image_path ? '' : 'd-none' }}" style="cursor: crosshair; display: block; width: 100%; height: 100%;"></canvas>
             </div>
           </div>
         </div>
@@ -295,6 +316,53 @@
       </button>
     </div>
   </form>
+
+  {{-- Modal Sisip / Ubah Nomor Urut Dot (buka via Klik Kanan di dot atau tombol Sisip / Ubah #) --}}
+  <div class="modal fade" id="wpNumberModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
+      <div class="modal-content bg-dark text-light border-secondary shadow-lg">
+        <div class="modal-header border-secondary py-2">
+          <h6 id="wpNumberModalTitle" class="modal-title fw-semibold small">
+            <i class="bi bi-arrow-left-right text-info me-1"></i>Ubah Urutan Dot
+          </h6>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body p-3">
+          <div class="mb-2">
+            <label for="wpNewNumberInput" class="form-label small text-secondary mb-1">Nomor Urut Baru</label>
+            <input id="wpNewNumberInput" type="number" min="1" step="1"
+              class="form-control form-control-sm bg-black text-light border-info font-mono fs-5 text-center fw-bold">
+            <div id="wpNewNumberHint" class="text-secondary mt-1" style="font-size: 0.72rem;"></div>
+          </div>
+          <div class="d-flex flex-column gap-1 small mt-2">
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="wpMoveMode" id="wpMoveModeInsert" value="insert" checked>
+              <label class="form-check-label text-light" for="wpMoveModeInsert">
+                <b>Sisipkan (Insert)</b> — geser nomor setelahnya (+1)
+              </label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="wpMoveMode" id="wpMoveModeOr" value="or">
+              <label class="form-check-label text-warning" for="wpMoveModeOr">
+                <b>Gabung Cabang OR</b> — jadikan nomor ganda
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-secondary py-2 d-flex justify-content-between">
+          <button id="btnWpModalDelete" type="button" class="btn btn-xs btn-outline-danger">
+            <i class="bi bi-trash me-1"></i>Hapus
+          </button>
+          <div class="d-flex gap-1">
+            <button type="button" class="btn btn-xs btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+            <button id="btnWpModalApply" type="button" class="btn btn-xs btn-info text-dark fw-semibold px-3">
+              Terapkan
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 @endsection
 
 @push('scripts')
@@ -337,12 +405,26 @@
     const previewEmpty = document.getElementById("previewEmptyHint");
     const previewChips = document.getElementById("previewTargetChips");
     const hoverCoordEl = document.getElementById("previewHoverCoord");
+    const btnPreviewPan = document.getElementById("btnPreviewPan");
+    const btnPreviewZoomFit = document.getElementById("previewZoomFit");
 
     // Waypoint toolbar elements
     const wpStartSelect = document.getElementById("wpStartSelect");
     const btnAutoAnalyzeWp = document.getElementById("btnAutoAnalyzeWp");
     const btnWpModeAdd = document.getElementById("btnWpModeAdd");
+    const btnWpModeInsert = document.getElementById("btnWpModeInsert");
+    const btnWpModeBranch = document.getElementById("btnWpModeBranch");
     const btnWpModeOrder = document.getElementById("btnWpModeOrder");
+    const btnWpUndo = document.getElementById("btnWpUndo");
+    const btnWpRedo = document.getElementById("btnWpRedo");
+    const wpNumberModalEl = document.getElementById("wpNumberModal");
+    const wpNumberModalTitle = document.getElementById("wpNumberModalTitle");
+    const wpNewNumberInput = document.getElementById("wpNewNumberInput");
+    const wpNewNumberHint = document.getElementById("wpNewNumberHint");
+    const wpMoveModeInsert = document.getElementById("wpMoveModeInsert");
+    const wpMoveModeOr = document.getElementById("wpMoveModeOr");
+    const btnWpModalApply = document.getElementById("btnWpModalApply");
+    const btnWpModalDelete = document.getElementById("btnWpModalDelete");
     const btnWpModeDelete = document.getElementById("btnWpModeDelete");
     const wpRadiusInput = document.getElementById("wpRadiusInput");
     const btnWpApplyRadius = document.getElementById("btnWpApplyRadius");
@@ -352,17 +434,111 @@
     const btnWpClearAll = document.getElementById("btnWpClearAll");
     const wpStatusText = document.getElementById("wpStatusText");
 
+    const PREVIEW_ZOOM_MIN = 0.5;
+    const PREVIEW_ZOOM_MAX = 16;
     let activeTarget = starts.length ? { type: "start", index: 0 } : { type: "finishA" };
     let activeWpStartIdx = 0;
     let wpOrderSequence = []; // array of waypoint indices already clicked during "Urutkan" mode
+    let branchTargetG = null; // nomor grup aktif saat mode "Cabang OR" (mis. 40 -> klik area/dot untuk jadi #40 OR)
+    let editingWpIdx = null;  // indeks dot yang sedang diubah nomornya lewat modal Sisip / Klik Kanan
     let draggingWpIdx = null;
+    let dragWpPreSnap = null;
+    let dragWpMoved = false;
+    let dragStartPreSnap = null;
+    const MAX_UNDO_HISTORY = 60;
+    let undoStack = [];
+    let redoStack = [];
+
+    function cloneStartsSnapshot() {
+      return JSON.stringify({ starts, activeWpStartIdx });
+    }
+
+    function syncUndoRedoUi() {
+      if (btnWpUndo) btnWpUndo.disabled = undoStack.length === 0;
+      if (btnWpRedo) btnWpRedo.disabled = redoStack.length === 0;
+    }
+
+    function pushUndoSnapshot(preSnapshot = null) {
+      const snap = preSnapshot || cloneStartsSnapshot();
+      if (undoStack.length && undoStack[undoStack.length - 1] === snap) return;
+      undoStack.push(snap);
+      if (undoStack.length > MAX_UNDO_HISTORY) undoStack.shift();
+      redoStack = [];
+      syncUndoRedoUi();
+    }
+
+    function performUndo() {
+      if (!undoStack.length) return;
+      redoStack.push(cloneStartsSnapshot());
+      const prev = JSON.parse(undoStack.pop());
+      starts = prev.starts;
+      activeWpStartIdx = Math.min(prev.activeWpStartIdx ?? 0, Math.max(0, starts.length - 1));
+      branchTargetG = null;
+      wpOrderSequence = [];
+      editingWpIdx = null;
+      renderRows();
+      syncUndoRedoUi();
+      setWpStatus(`<i class="bi bi-arrow-counterclockwise me-1"></i>Undo diterapkan (sisa ${undoStack.length} riwayat).`, "info");
+    }
+
+    function performRedo() {
+      if (!redoStack.length) return;
+      undoStack.push(cloneStartsSnapshot());
+      const next = JSON.parse(redoStack.pop());
+      starts = next.starts;
+      activeWpStartIdx = Math.min(next.activeWpStartIdx ?? 0, Math.max(0, starts.length - 1));
+      branchTargetG = null;
+      wpOrderSequence = [];
+      editingWpIdx = null;
+      renderRows();
+      syncUndoRedoUi();
+      setWpStatus(`<i class="bi bi-arrow-clockwise me-1"></i>Redo diterapkan (sisa ${redoStack.length} redo).`, "info");
+    }
     let previewZoom = 1;
+    let previewPanX = 0;
+    let previewPanY = 0;
+    let panMode = false;
+    let spacePanDown = false;
+    let activePan = null;
     let previewImg = null;
     let robotSprite = new Image();
     robotSprite.src = "/simulator/img/ultimate5-top.png";
     robotSprite.onload = () => drawPreview();
 
     const ROBOT_SPEC = { width: 1084, height: 1034, axleX: 542, axleY: 886.5, pxPerMm: 5.524 };
+
+    function updateCanvasCursor() {
+      if (!previewCanvas) return;
+      if (activePan) previewCanvas.style.cursor = "grabbing";
+      else if (panMode || spacePanDown) previewCanvas.style.cursor = "grab";
+      else previewCanvas.style.cursor = "crosshair";
+    }
+
+    function syncPreviewZoomUi() {
+      if (btnPreviewZoomFit) {
+        btnPreviewZoomFit.textContent = Math.abs(previewZoom - 1) < 0.03 ? "Fit" : `${previewZoom.toFixed(1)}×`;
+      }
+      if (btnPreviewPan) {
+        btnPreviewPan.classList.toggle("btn-info", panMode);
+        btnPreviewPan.classList.toggle("text-dark", panMode);
+        btnPreviewPan.classList.toggle("fw-semibold", panMode);
+        btnPreviewPan.classList.toggle("btn-outline-info", !panMode);
+      }
+      updateCanvasCursor();
+    }
+
+    function setPanMode(enabled) {
+      panMode = Boolean(enabled);
+      syncPreviewZoomUi();
+    }
+
+    function resetPreviewCamera() {
+      previewZoom = 1;
+      previewPanX = 0;
+      previewPanY = 0;
+      syncPreviewZoomUi();
+      drawPreview();
+    }
 
     function setWpStatus(html, tone = "secondary") {
       if (!wpStatusText) return;
@@ -377,9 +553,94 @@
       return starts[activeWpStartIdx];
     }
 
+    /**
+     * Rapikan nomor urut grup (1, 2, 3, ...) sambil MEMPERTAHANKAN cabang OR (dot bernomor `g` sama tetap satu grup).
+     */
     function renumberWaypoints(list) {
       list.sort((a, b) => (Number(a.g) || 0) - (Number(b.g) || 0));
-      list.forEach((wp, i) => { wp.g = i + 1; });
+      const uniqueGs = [];
+      for (const wp of list) {
+        const g = Number(wp.g) || 1;
+        if (!uniqueGs.length || uniqueGs[uniqueGs.length - 1] !== g) {
+          uniqueGs.push(g);
+        }
+      }
+      const map = new Map();
+      uniqueGs.forEach((oldG, idx) => map.set(oldG, idx + 1));
+      list.forEach((wp) => {
+        wp.g = map.get(Number(wp.g) || 1) ?? 1;
+      });
+    }
+
+    function countUniqueSteps(list) {
+      const set = new Set();
+      for (const wp of list || []) set.add(Number(wp.g) || 1);
+      return set.size;
+    }
+
+    /**
+     * Pindahkan / sisipkan 1 dot ke nomor urut baru (`targetStep`) tanpa mengurutkan ulang dari awal.
+     * - `asOrBranch = false` (Insert): menyisipkan dot di `targetStep` dan menggeser nomor >= targetStep (+1).
+     * - `asOrBranch = true` (OR): menggabungkan dot ke nomor `targetStep` yang sudah ada (nomor ganda OR).
+     */
+    function moveWaypointToStep(list, wpIdx, targetStep, asOrBranch = false) {
+      if (!Array.isArray(list) || wpIdx < 0 || wpIdx >= list.length) return null;
+      const wp = list[wpIdx];
+      const requested = Math.max(1, Math.trunc(Number(targetStep) || 1));
+
+      if (asOrBranch) {
+        const maxSteps = Math.max(1, countUniqueSteps(list));
+        wp.g = Math.min(maxSteps, requested);
+        renumberWaypoints(list);
+        return wp.g;
+      }
+
+      const others = list.filter((_, i) => i !== wpIdx);
+      renumberWaypoints(others);
+      const otherSteps = countUniqueSteps(others);
+      const insertPos = Math.max(1, Math.min(otherSteps + 1, requested));
+      for (const item of others) {
+        if ((Number(item.g) || 1) >= insertPos) {
+          item.g = (Number(item.g) || 1) + 1;
+        }
+      }
+      wp.g = insertPos;
+      list.length = 0;
+      list.push(...others, wp);
+      renumberWaypoints(list);
+      return wp.g;
+    }
+
+    function openWpNumberModal(hitIdx) {
+      const s = getActiveWpStart();
+      if (!s || hitIdx < 0 || hitIdx >= s.waypoints.length) return;
+      editingWpIdx = hitIdx;
+      const wp = s.waypoints[hitIdx];
+      const curG = Number(wp.g) || (hitIdx + 1);
+      const totalSteps = Math.max(1, countUniqueSteps(s.waypoints));
+
+      if (wpNumberModalTitle) {
+        wpNumberModalTitle.innerHTML = `<i class="bi bi-arrow-left-right text-info me-1"></i>Ubah Urutan Dot #${curG} (${s.label || s.id})`;
+      }
+      if (wpNewNumberInput) {
+        wpNewNumberInput.min = "1";
+        wpNewNumberInput.max = String(totalSteps + 1);
+        wpNewNumberInput.value = String(curG);
+      }
+      if (wpNewNumberHint) {
+        wpNewNumberHint.textContent = `Rentang step saat ini: 1 – ${totalSteps}. Tekan Enter untuk menerapkan.`;
+      }
+      if (wpMoveModeInsert) wpMoveModeInsert.checked = true;
+      if (wpMoveModeOr) wpMoveModeOr.checked = false;
+
+      if (wpNumberModalEl && window.bootstrap?.Modal) {
+        const modal = window.bootstrap.Modal.getOrCreateInstance(wpNumberModalEl);
+        modal.show();
+        setTimeout(() => {
+          wpNewNumberInput?.focus();
+          wpNewNumberInput?.select();
+        }, 160);
+      }
     }
 
     function syncHidden() {
@@ -391,7 +652,12 @@
       if (activeWpStartIdx >= starts.length) activeWpStartIdx = Math.max(0, starts.length - 1);
 
       wpStartSelect.innerHTML = starts.length
-        ? starts.map((s, i) => `<option value="${i}" ${i === activeWpStartIdx ? "selected" : ""}>${s.label || s.id} (${(s.waypoints || []).length} dot)</option>`).join("")
+        ? starts.map((s, i) => {
+            const wps = s.waypoints || [];
+            const stepsCnt = countUniqueSteps(wps);
+            const info = stepsCnt !== wps.length ? `${stepsCnt} step · ${wps.length} dot` : `${wps.length} dot`;
+            return `<option value="${i}" ${i === activeWpStartIdx ? "selected" : ""}>${s.label || s.id} (${info})</option>`;
+          }).join("")
         : '<option value="0">Belum ada Start</option>';
 
       // Mirror target selector
@@ -408,11 +674,21 @@
 
       // Highlight active waypoint canvas mode
       const isAdd = activeTarget.type === "wpAdd";
+      const isInsert = activeTarget.type === "wpInsert";
+      const isBranch = activeTarget.type === "wpBranch";
       const isOrder = activeTarget.type === "wpOrder";
       const isDel = activeTarget.type === "wpDelete";
       btnWpModeAdd?.classList.toggle("btn-light", isAdd);
       btnWpModeAdd?.classList.toggle("text-dark", isAdd);
       btnWpModeAdd?.classList.toggle("btn-outline-light", !isAdd);
+
+      btnWpModeInsert?.classList.toggle("btn-primary", isInsert);
+      btnWpModeInsert?.classList.toggle("text-white", isInsert);
+      btnWpModeInsert?.classList.toggle("btn-outline-primary", !isInsert);
+
+      btnWpModeBranch?.classList.toggle("btn-warning", isBranch);
+      btnWpModeBranch?.classList.toggle("text-dark", isBranch);
+      btnWpModeBranch?.classList.toggle("btn-outline-warning", !isBranch);
 
       btnWpModeOrder?.classList.toggle("btn-success", isOrder);
       btnWpModeOrder?.classList.toggle("text-white", isOrder);
@@ -545,36 +821,86 @@
       return { w, h };
     }
 
+    function getPreviewCamera() {
+      const viewW = Math.max(300, previewWrap.clientWidth || 640);
+      const viewH = Math.max(300, previewWrap.clientHeight || 420);
+      const { w: wMm, h: hMm } = getDimsMm();
+      const pad = 16;
+      const baseScale = Math.min(
+        (viewW - pad * 2) / Math.max(1, wMm),
+        (viewH - pad * 2) / Math.max(1, hMm)
+      );
+      const scale = baseScale * previewZoom; // px per mm
+      const originX = viewW / 2 - (wMm * scale) / 2 + previewPanX;
+      const originY = viewH / 2 - (hMm * scale) / 2 + previewPanY;
+      return { viewW, viewH, wMm, hMm, baseScale, scale, originX, originY };
+    }
+
+    /**
+     * Zoom bergaya CorelDRAW: titik di bawah kursor tetap terkunci di posisi kursor
+     * baik saat zoom-in (mendekat ke kursor) maupun zoom-out (menjauh berdasarkan kursor).
+     */
+    function zoomPreviewAt(factor, clientX = null, clientY = null) {
+      if (!previewImg) return;
+      const cam = getPreviewCamera();
+      const rect = previewCanvas.getBoundingClientRect();
+      const mx = clientX !== null ? (clientX - rect.left) : cam.viewW / 2;
+      const my = clientY !== null ? (clientY - rect.top) : cam.viewH / 2;
+
+      const worldX = (mx - cam.originX) / cam.scale;
+      const worldY = (my - cam.originY) / cam.scale;
+
+      const nextZoom = Math.max(PREVIEW_ZOOM_MIN, Math.min(PREVIEW_ZOOM_MAX, previewZoom * factor));
+      if (Math.abs(nextZoom - previewZoom) < 1e-6) return;
+      previewZoom = nextZoom;
+
+      const newScale = cam.baseScale * previewZoom;
+      const newOriginX = mx - worldX * newScale;
+      const newOriginY = my - worldY * newScale;
+      previewPanX = newOriginX - (cam.viewW / 2 - (cam.wMm * newScale) / 2);
+      previewPanY = newOriginY - (cam.viewH / 2 - (cam.hMm * newScale) / 2);
+
+      syncPreviewZoomUi();
+      drawPreview();
+    }
+
     function drawPreview() {
       if (!previewImg || !previewImg.complete || !previewImg.naturalWidth) return;
       previewEmpty?.classList.add("d-none");
       previewCanvas.classList.remove("d-none");
 
-      const wrapW = Math.max(320, previewWrap.clientWidth - 20);
-      const maxH = Math.max(300, Math.round(window.innerHeight * 0.62));
-      const baseScale = Math.min(wrapW / previewImg.naturalWidth, maxH / previewImg.naturalHeight);
-      const dispW = Math.max(120, Math.round(previewImg.naturalWidth * baseScale * previewZoom));
-      const dispH = Math.max(120, Math.round(previewImg.naturalHeight * baseScale * previewZoom));
-      const dpr = window.devicePixelRatio || 1;
+      const cam = getPreviewCamera();
+      const { viewW, viewH, wMm, hMm, scale: pxPerMm, originX, originY } = cam;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-      previewCanvas.style.width = dispW + "px";
-      previewCanvas.style.height = dispH + "px";
-      previewCanvas.width = Math.round(dispW * dpr);
-      previewCanvas.height = Math.round(dispH * dpr);
+      const targetW = Math.round(viewW * dpr);
+      const targetH = Math.round(viewH * dpr);
+      if (previewCanvas.width !== targetW || previewCanvas.height !== targetH) {
+        previewCanvas.width = targetW;
+        previewCanvas.height = targetH;
+      }
 
       const ctx = previewCanvas.getContext("2d");
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // Draw track image
-      ctx.fillStyle = "#faf9f5";
-      ctx.fillRect(0, 0, dispW, dispH);
-      ctx.drawImage(previewImg, 0, 0, dispW, dispH);
+      // Latar viewport gelap + lantai lintasan + gambar lintasan sesuai kamera zoom & pan
+      ctx.fillStyle = "#111827";
+      ctx.fillRect(0, 0, viewW, viewH);
 
-      const { w: wMm, h: hMm } = getDimsMm();
-      const pxPerMm = dispW / wMm;
-      const toPxX = (xMm) => (xMm / wMm) * dispW;
-      const toPxY = (yMm) => ((hMm - yMm) / hMm) * dispH;
+      const trackW = wMm * pxPerMm;
+      const trackH = hMm * pxPerMm;
+      ctx.fillStyle = "#faf9f5";
+      ctx.fillRect(originX, originY, trackW, trackH);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(previewImg, originX, originY, trackW, trackH);
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.4)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(originX, originY, trackW, trackH);
+
+      const toPxX = (xMm) => originX + xMm * pxPerMm;
+      const toPxY = (yMm) => originY + (hMm - yMm) * pxPerMm;
 
       // Draw Finish Line if both points filled
       const ax = parseFloat(finAx.value), ay = parseFloat(finAy.value);
@@ -657,35 +983,58 @@
         ctx.save();
         ctx.globalAlpha = isActive ? 1.0 : 0.24;
 
-        // Dashed sequential path 1 -> 2 -> 3 -> ...
-        if (wps.length >= 2) {
+        // Kelompokkan dot berdasarkan `g` agar cabang OR digambar bercabang (step g -> step g+1), bukan garis antar sesama OR
+        const byStep = new Map();
+        wps.forEach((wp, i) => {
+          const g = Number(wp.g) || (i + 1);
+          if (!byStep.has(g)) byStep.set(g, []);
+          byStep.get(g).push({ wp, idx: i });
+        });
+        const sortedGs = Array.from(byStep.keys()).sort((a, b) => a - b);
+
+        // Dashed sequential path antar step (mendukung percabangan OR 1->2 cabang->1)
+        if (sortedGs.length >= 2) {
           ctx.strokeStyle = col;
           ctx.lineWidth = isActive ? 2 : 1.2;
           ctx.setLineDash([6, 4]);
-          ctx.beginPath();
-          wps.forEach((wp, i) => {
-            const wx = toPxX(wp.x), wy = toPxY(wp.y);
-            if (i === 0) ctx.moveTo(wx, wy);
-            else ctx.lineTo(wx, wy);
-          });
-          ctx.stroke();
+          for (let gi = 0; gi < sortedGs.length - 1; gi++) {
+            const gA = byStep.get(sortedGs[gi]);
+            const gB = byStep.get(sortedGs[gi + 1]);
+            for (const a of gA) {
+              for (const b of gB) {
+                ctx.beginPath();
+                ctx.moveTo(toPxX(a.wp.x), toPxY(a.wp.y));
+                ctx.lineTo(toPxX(b.wp.x), toPxY(b.wp.y));
+                ctx.stroke();
+              }
+            }
+          }
           ctx.setLineDash([]);
         }
 
-        // Individual dots with hit-radius circle + sequence badge
+        // Individual dots with hit-radius circle + sequence badge (+ highlight OR branch)
         wps.forEach((wp, wpIdx) => {
           const wx = toPxX(wp.x), wy = toPxY(wp.y);
+          const g = Number(wp.g) || (wpIdx + 1);
+          const isOrDot = (byStep.get(g)?.length || 0) > 1;
+          const isBranchSelected = isActive && activeTarget.type === "wpBranch" && branchTargetG === g;
           const hitR = Math.max(8, (Number(wp.r) || 45) * pxPerMm);
           const isOrdered = isActive && activeTarget.type === "wpOrder" && wpOrderSequence.includes(wpIdx);
-          const dotColor = isOrdered ? "#16a34a" : col;
+          const dotColor = isBranchSelected ? "#f59e0b" : isOrdered ? "#16a34a" : isOrDot ? "#a855f7" : col;
 
           // Hit-zone translucent ring
           ctx.beginPath();
           ctx.arc(wx, wy, hitR, 0, Math.PI * 2);
-          ctx.fillStyle = isOrdered ? "rgba(22, 163, 74, 0.20)" : "rgba(14, 165, 233, 0.16)";
+          ctx.fillStyle = isBranchSelected
+            ? "rgba(245, 158, 11, 0.25)"
+            : isOrdered
+              ? "rgba(22, 163, 74, 0.20)"
+              : isOrDot
+                ? "rgba(168, 85, 247, 0.20)"
+                : "rgba(14, 165, 233, 0.16)";
           ctx.fill();
           ctx.strokeStyle = dotColor;
-          ctx.lineWidth = isActive ? 1.6 : 1;
+          ctx.lineWidth = isBranchSelected ? 2.6 : (isActive ? 1.6 : 1);
           ctx.stroke();
 
           // Center numbered circle
@@ -698,11 +1047,22 @@
           ctx.lineWidth = 1.6;
           ctx.stroke();
 
-          ctx.fillStyle = "#ffffff";
+          ctx.fillStyle = isBranchSelected ? "#0f172a" : "#ffffff";
           ctx.font = isActive ? "bold 10px monospace" : "bold 8px monospace";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(String(wp.g ?? wpIdx + 1), wx, wy + 0.5);
+          ctx.fillText(String(g), wx, wy + 0.5);
+
+          // Tag kecil "OR" di bawah dot yang punya nomor ganda (cabang OR)
+          if (isActive && isOrDot) {
+            ctx.fillStyle = "#a855f7";
+            ctx.beginPath();
+            ctx.roundRect(wx - 11, wy + badgeR + 2, 22, 11, 3);
+            ctx.fill();
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "bold 8px monospace";
+            ctx.fillText("OR", wx, wy + badgeR + 7.5);
+          }
         });
         ctx.restore();
       });
@@ -811,6 +1171,7 @@
           const junctionCount = detected.filter((wp) => wp.kind === "junction").length;
           const cornerCount = detected.filter((wp) => wp.kind === "corner").length;
 
+          pushUndoSnapshot();
           s.waypoints = detected.map((wp, i) => ({
             g: i + 1,
             x: wp.x,
@@ -836,7 +1197,7 @@
       }, 20);
     }
 
-    function loadPreviewFromUrl(url, autoFillDims = false, autoAnalyzeNew = false) {
+    function loadPreviewFromUrl(url, autoFillDims = false) {
       if (!url) return;
       const img = new Image();
       img.onload = () => {
@@ -846,47 +1207,43 @@
           if (!widthInput.value || autoFillDims) widthInput.value = Math.round(img.naturalWidth * grid);
           if (!heightInput.value || autoFillDims) heightInput.value = Math.round(img.naturalHeight * grid);
         }
-        previewZoom = 1;
-        drawPreview();
-        if (autoAnalyzeNew && starts[0] && (!starts[0].waypoints || starts[0].waypoints.length === 0)) {
-          activeWpStartIdx = 0;
-          runAutoAnalyzeForActiveStart(true);
-        }
+        resetPreviewCamera();
       };
       img.src = url;
     }
 
-    // Event: file input selected -> instant local preview + auto-analyze waypoints if empty!
+    // Event: file input selected -> tampilkan preview langsung (Auto-Analisa hanya lewat tombol)
     fileInput?.addEventListener("change", (e) => {
       const f = e.target.files?.[0];
       if (!f) return;
       const objUrl = URL.createObjectURL(f);
-      loadPreviewFromUrl(objUrl, true, !IS_EDIT);
+      loadPreviewFromUrl(objUrl, true);
     });
 
     // Load existing image if editing
     @if ($track->image_path)
-      loadPreviewFromUrl(@json($track->image_path), false, false);
+      loadPreviewFromUrl(@json($track->image_path), false);
     @endif
 
     function eventToMm(e) {
       const rect = previewCanvas.getBoundingClientRect();
-      const { w, h } = getDimsMm();
-      const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-      const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+      const cam = getPreviewCamera();
+      const localX = e.clientX - rect.left;
+      const localY = e.clientY - rect.top;
+      const rawX = (localX - cam.originX) / cam.scale;
+      const rawY = cam.hMm - (localY - cam.originY) / cam.scale;
       return {
-        x: Math.round(nx * w * 2) / 2,
-        y: Math.round((1 - ny) * h * 2) / 2,
+        x: Math.round(Math.max(0, Math.min(cam.wMm, rawX)) * 2) / 2,
+        y: Math.round(Math.max(0, Math.min(cam.hMm, rawY)) * 2) / 2,
       };
     }
 
     function findHitWaypointIndex(ptMm) {
       const s = getActiveWpStart();
       if (!s || !s.waypoints.length) return -1;
-      const rect = previewCanvas.getBoundingClientRect();
-      const { w } = getDimsMm();
-      const mmPerPx = w / Math.max(1, rect.width);
-      const minHitMm = Math.max(28, 16 * mmPerPx);
+      const cam = getPreviewCamera();
+      const mmPerPx = 1 / Math.max(1e-6, cam.scale);
+      const minHitMm = Math.max(24, 16 * mmPerPx);
       let bestIdx = -1;
       let bestDist = Infinity;
       s.waypoints.forEach((wp, idx) => {
@@ -900,9 +1257,79 @@
       return bestIdx;
     }
 
+    // Zoom berbasis posisi kursor (CorelDRAW style)
+    previewCanvas.addEventListener("wheel", (e) => {
+      if (!previewImg) return;
+      e.preventDefault();
+      const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.008 : 0.0018));
+      zoomPreviewAt(factor, e.clientX, e.clientY);
+    }, { passive: false });
+
+    // Cegah auto-scroll browser saat klik tengah mouse untuk geser canvas
+    previewCanvas.addEventListener("mousedown", (e) => {
+      if (e.button === 1) e.preventDefault();
+    });
+
+    // Klik kanan di atas dot mana saja -> langsung buka modal Sisip / Ubah Nomor Urut!
+    previewCanvas.addEventListener("contextmenu", (e) => {
+      if (!previewImg) return;
+      const pt = eventToMm(e);
+      const hitIdx = findHitWaypointIndex(pt);
+      if (hitIdx >= 0) {
+        e.preventDefault();
+        openWpNumberModal(hitIdx);
+      }
+    });
+
+    // Multi-touch pinch zoom & 2-finger pan di layar sentuh
+    let pinchState = null;
+    previewCanvas.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 2 && previewImg) {
+        e.preventDefault();
+        const [t1, t2] = e.touches;
+        pinchState = {
+          dist: Math.max(1, Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)),
+          midX: (t1.clientX + t2.clientX) / 2,
+          midY: (t1.clientY + t2.clientY) / 2,
+        };
+      }
+    }, { passive: false });
+    previewCanvas.addEventListener("touchmove", (e) => {
+      if (e.touches.length === 2 && pinchState && previewImg) {
+        e.preventDefault();
+        const [t1, t2] = e.touches;
+        const dist = Math.max(1, Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY));
+        const midX = (t1.clientX + t2.clientX) / 2;
+        const midY = (t1.clientY + t2.clientY) / 2;
+        previewPanX += midX - pinchState.midX;
+        previewPanY += midY - pinchState.midY;
+        const factor = dist / pinchState.dist;
+        pinchState = { dist, midX, midY };
+        zoomPreviewAt(factor, midX, midY);
+      }
+    }, { passive: false });
+    previewCanvas.addEventListener("touchend", () => { pinchState = null; });
+
     let draggingStart = null;
     previewCanvas.addEventListener("pointerdown", (e) => {
       if (!previewImg) return;
+
+      // Mode Free Hand / klik tengah mouse / tahan Spasi -> geser (pan) track
+      if (e.button === 1 || panMode || spacePanDown) {
+        e.preventDefault();
+        activePan = {
+          pointerId: e.pointerId,
+          startClientX: e.clientX,
+          startClientY: e.clientY,
+          startPanX: previewPanX,
+          startPanY: previewPanY,
+        };
+        previewCanvas.setPointerCapture?.(e.pointerId);
+        updateCanvasCursor();
+        return;
+      }
+
+      if (e.button !== 0) return;
       const pt = eventToMm(e);
 
       if (activeTarget.type === "wpAdd") {
@@ -910,18 +1337,78 @@
         if (!s) return;
         const hitIdx = findHitWaypointIndex(pt);
         if (hitIdx >= 0) {
-          // Drag existing dot to reposition it
+          // Drag existing dot to reposition it (simpan snapshot pra-drag agar Ctrl+Z bisa mengembalikan!)
+          dragWpPreSnap = cloneStartsSnapshot();
+          dragWpMoved = false;
           draggingWpIdx = hitIdx;
           previewCanvas.setPointerCapture?.(e.pointerId);
           setWpStatus(`Menggeser dot #${s.waypoints[hitIdx].g} (${s.label || s.id})…`, "info");
           return;
         }
+        pushUndoSnapshot();
         const radiusMm = Math.max(15, Math.min(300, Number(wpRadiusInput?.value) || 45));
         const nextG = s.waypoints.length ? Math.max(...s.waypoints.map((w) => Number(w.g) || 0)) + 1 : 1;
         s.waypoints.push({ g: nextG, x: pt.x, y: pt.y, r: radiusMm });
         renumberWaypoints(s.waypoints);
         renderRows();
-        setWpStatus(`Dot #${s.waypoints.length} ditambahkan di (${pt.x.toFixed(0)}, ${pt.y.toFixed(0)}) mm. Klik dot lama untuk menggeser posisinya.`, "info");
+        setWpStatus(`Dot <b>#${s.waypoints[s.waypoints.length - 1]?.g ?? nextG}</b> ditambahkan di (${pt.x.toFixed(0)}, ${pt.y.toFixed(0)}) mm. <b>Klik kanan</b> pada dot untuk langsung sisipkan / ubah nomor urutnya!`, "info");
+        return;
+      }
+
+      if (activeTarget.type === "wpInsert") {
+        const s = getActiveWpStart();
+        if (!s) return;
+        const hitIdx = findHitWaypointIndex(pt);
+        if (hitIdx >= 0) {
+          openWpNumberModal(hitIdx);
+        } else {
+          setWpStatus("Klik salah satu dot (atau <b>klik kanan</b> dot mana saja) untuk menyisipkan / mengubah nomor urutnya.", "info");
+        }
+        return;
+      }
+
+      if (activeTarget.type === "wpBranch") {
+        const s = getActiveWpStart();
+        if (!s) return;
+        const hitIdx = findHitWaypointIndex(pt);
+        if (branchTargetG === null) {
+          if (hitIdx < 0) {
+            setWpStatus("Klik salah satu dot yang sudah ada dulu (misal Dot <b>#40</b>) untuk membuat cabang OR dengan nomor yang sama.", "warning");
+            return;
+          }
+          branchTargetG = Number(s.waypoints[hitIdx].g) || (hitIdx + 1);
+          setWpStatus(`Cabang OR <b>#${branchTargetG}</b> dipilih! Klik area lintasan untuk menambah Dot <b>#${branchTargetG}</b> baru, klik dot lain untuk menggabungkannya jadi <b>#${branchTargetG}</b>, atau klik Dot <b>#${branchTargetG}</b> lagi untuk ganti nomor.`, "warning");
+          drawPreview();
+          return;
+        }
+        // Jika sudah memilih nomor grup `branchTargetG`:
+        if (hitIdx >= 0) {
+          const clickedG = Number(s.waypoints[hitIdx].g) || (hitIdx + 1);
+          if (clickedG === branchTargetG) {
+            // Klik ulang dot grup yang sama -> batalkan pilihan agar bisa pilih nomor lain
+            branchTargetG = null;
+            setWpStatus("Pilihan cabang OR dilepas. Klik dot lain untuk membuat cabang OR baru.", "info");
+            drawPreview();
+            return;
+          }
+          // Gabungkan dot yang diklik menjadi nomor `branchTargetG` (OR)
+          pushUndoSnapshot();
+          const clickedWp = s.waypoints[hitIdx];
+          clickedWp.g = branchTargetG;
+          renumberWaypoints(s.waypoints);
+          const updatedG = Number(clickedWp.g) || branchTargetG;
+          branchTargetG = updatedG;
+          renderRows();
+          setWpStatus(`Dot <b>#${clickedG}</b> digabungkan menjadi cabang OR <b>#${updatedG}</b>! Robot cukup melewati salah satu titik #${updatedG} untuk lanjut ke #${updatedG + 1}.`, "success");
+          return;
+        }
+        // Klik area kosong -> tambah dot baru dengan nomor `branchTargetG` yang sama!
+        pushUndoSnapshot();
+        const radiusMm = Math.max(15, Math.min(300, Number(wpRadiusInput?.value) || 45));
+        s.waypoints.push({ g: branchTargetG, x: pt.x, y: pt.y, r: radiusMm });
+        renumberWaypoints(s.waypoints);
+        renderRows();
+        setWpStatus(`Cabang OR <b>#${branchTargetG}</b> ditambahkan di (${pt.x.toFixed(0)}, ${pt.y.toFixed(0)}) mm! Robot cukup melewati salah satu titik #${branchTargetG} untuk lanjut ke #${branchTargetG + 1}.`, "success");
         return;
       }
 
@@ -930,11 +1417,12 @@
         if (!s) return;
         const hitIdx = findHitWaypointIndex(pt);
         if (hitIdx >= 0) {
+          pushUndoSnapshot();
           const removedG = s.waypoints[hitIdx].g;
           s.waypoints.splice(hitIdx, 1);
           renumberWaypoints(s.waypoints);
           renderRows();
-          setWpStatus(`Dot #${removedG} dihapus. Sisa ${s.waypoints.length} dot (otomatis diurutkan ulang 1..${s.waypoints.length}).`, "warning");
+          setWpStatus(`Dot #${removedG} dihapus. Sisa ${countUniqueSteps(s.waypoints)} step (${s.waypoints.length} dot).`, "warning");
         }
         return;
       }
@@ -945,6 +1433,7 @@
         const hitIdx = findHitWaypointIndex(pt);
         if (hitIdx < 0) return;
         if (!wpOrderSequence.includes(hitIdx)) {
+          pushUndoSnapshot();
           wpOrderSequence.push(hitIdx);
           // Reorder array: clicked sequence first (1..k), remaining dots after (k+1..N)
           const ordered = wpOrderSequence.map((idx) => s.waypoints[idx]);
@@ -966,12 +1455,14 @@
       }
 
       if (activeTarget.type === "start" && starts[activeTarget.index]) {
+        dragStartPreSnap = cloneStartsSnapshot();
         starts[activeTarget.index].x = pt.x;
         starts[activeTarget.index].y = pt.y;
         draggingStart = { index: activeTarget.index, origin: pt };
         previewCanvas.setPointerCapture?.(e.pointerId);
         renderRows();
       } else if (activeTarget.type === "slotFinish" && starts[activeTarget.index]) {
+        pushUndoSnapshot();
         const s = starts[activeTarget.index];
         if (activeTarget.step !== "B") {
           s.finish_ax = pt.x;
@@ -996,12 +1487,23 @@
 
     previewCanvas.addEventListener("pointermove", (e) => {
       if (!previewImg) return;
+
+      if (activePan && e.pointerId === activePan.pointerId) {
+        previewPanX = activePan.startPanX + (e.clientX - activePan.startClientX);
+        previewPanY = activePan.startPanY + (e.clientY - activePan.startClientY);
+        drawPreview();
+        return;
+      }
+
       const pt = eventToMm(e);
       hoverCoordEl.textContent = `X: ${pt.x.toFixed(1)} mm · Y: ${pt.y.toFixed(1)} mm`;
 
       if (draggingWpIdx !== null) {
         const s = getActiveWpStart();
         if (s && s.waypoints[draggingWpIdx]) {
+          if (s.waypoints[draggingWpIdx].x !== pt.x || s.waypoints[draggingWpIdx].y !== pt.y) {
+            dragWpMoved = true;
+          }
           s.waypoints[draggingWpIdx].x = pt.x;
           s.waypoints[draggingWpIdx].y = pt.y;
           syncHidden();
@@ -1027,22 +1529,42 @@
       }
     });
 
-    previewCanvas.addEventListener("pointerup", () => {
-      draggingStart = null;
+    previewCanvas.addEventListener("pointerup", (e) => {
+      if (activePan && e.pointerId === activePan.pointerId) {
+        activePan = null;
+        updateCanvasCursor();
+        return;
+      }
+      if (draggingStart) {
+        if (dragStartPreSnap) pushUndoSnapshot(dragStartPreSnap);
+        dragStartPreSnap = null;
+        draggingStart = null;
+      }
       if (draggingWpIdx !== null) {
+        if (dragWpMoved && dragWpPreSnap) {
+          pushUndoSnapshot(dragWpPreSnap);
+        }
+        dragWpPreSnap = null;
+        dragWpMoved = false;
         draggingWpIdx = null;
         renderRows();
       }
     });
     previewCanvas.addEventListener("pointercancel", () => {
+      activePan = null;
       draggingStart = null;
+      dragStartPreSnap = null;
       draggingWpIdx = null;
+      dragWpPreSnap = null;
+      dragWpMoved = false;
+      updateCanvasCursor();
     });
 
     // Target chip switcher
     previewChips.addEventListener("click", (e) => {
       const sBtn = e.target.closest("[data-pick-start]");
       if (sBtn) {
+        setPanMode(false);
         const idx = Number(sBtn.getAttribute("data-pick-start"));
         activeTarget = { type: "start", index: idx };
         activeWpStartIdx = idx;
@@ -1053,6 +1575,7 @@
       }
       const sfBtn = e.target.closest("[data-pick-slot-finish]");
       if (sfBtn) {
+        setPanMode(false);
         const idx = Number(sfBtn.getAttribute("data-pick-slot-finish"));
         activeTarget = { type: "slotFinish", index: idx, step: "A" };
         activeWpStartIdx = idx;
@@ -1063,6 +1586,7 @@
       }
       const fBtn = e.target.closest("[data-pick-finish]");
       if (fBtn) {
+        setPanMode(false);
         activeTarget = { type: fBtn.getAttribute("data-pick-finish") === "A" ? "finishA" : "finishB" };
         wpOrderSequence = [];
         renderTargetChips();
@@ -1073,6 +1597,7 @@
     // Waypoint toolbar event listeners
     wpStartSelect?.addEventListener("change", () => {
       activeWpStartIdx = Number(wpStartSelect.value) || 0;
+      branchTargetG = null;
       wpOrderSequence = [];
       renderWpToolbar();
       drawPreview();
@@ -1081,15 +1606,78 @@
     btnAutoAnalyzeWp?.addEventListener("click", () => runAutoAnalyzeForActiveStart(false));
 
     btnWpModeAdd?.addEventListener("click", () => {
+      setPanMode(false);
       activeTarget = { type: "wpAdd" };
+      branchTargetG = null;
       wpOrderSequence = [];
       renderTargetChips();
-      setWpStatus("Mode <b>Tambah / Geser Dot</b> aktif: klik area lintasan untuk menambah dot baru, atau klik &amp; tahan dot yang ada untuk memindahkannya.", "info");
+      setWpStatus("Mode <b>Tambah / Geser Dot</b> aktif: klik area lintasan untuk menambah dot, klik &amp; tahan dot untuk menggeser, atau <b>klik kanan dot</b> untuk langsung sisipkan/ubah nomornya.", "info");
+      drawPreview();
+    });
+
+    btnWpModeInsert?.addEventListener("click", () => {
+      setPanMode(false);
+      activeTarget = { type: "wpInsert" };
+      branchTargetG = null;
+      wpOrderSequence = [];
+      renderTargetChips();
+      setWpStatus("Mode <b>Sisip / Ubah #</b> aktif: klik dot mana saja (atau <b>klik kanan</b> dari mode apa pun) untuk menyisipkan nomor urut baru tanpa mengurutkan dari awal.", "info");
+      drawPreview();
+    });
+
+    function applyWpNumberModal() {
+      const s = getActiveWpStart();
+      if (!s || editingWpIdx === null || editingWpIdx < 0 || editingWpIdx >= s.waypoints.length) return;
+      const oldG = Number(s.waypoints[editingWpIdx].g) || (editingWpIdx + 1);
+      const targetStep = Number(wpNewNumberInput?.value);
+      if (!Number.isFinite(targetStep) || targetStep < 1) return;
+      pushUndoSnapshot();
+      const asOr = Boolean(wpMoveModeOr?.checked);
+      const newG = moveWaypointToStep(s.waypoints, editingWpIdx, targetStep, asOr);
+      editingWpIdx = null;
+      renderRows();
+      window.bootstrap?.Modal?.getInstance(wpNumberModalEl)?.hide();
+      if (asOr) {
+        setWpStatus(`Dot <b>#${oldG}</b> digabungkan menjadi cabang OR <b>#${newG}</b>.`, "success");
+      } else {
+        setWpStatus(`Dot <b>#${oldG}</b> berhasil disisipkan ke urutan <b>#${newG}</b> (nomor setelahnya otomatis digeser).`, "success");
+      }
+    }
+
+    btnWpModalApply?.addEventListener("click", applyWpNumberModal);
+    wpNewNumberInput?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        applyWpNumberModal();
+      }
+    });
+    btnWpModalDelete?.addEventListener("click", () => {
+      const s = getActiveWpStart();
+      if (!s || editingWpIdx === null || editingWpIdx < 0 || editingWpIdx >= s.waypoints.length) return;
+      pushUndoSnapshot();
+      const removedG = s.waypoints[editingWpIdx].g;
+      s.waypoints.splice(editingWpIdx, 1);
+      editingWpIdx = null;
+      renumberWaypoints(s.waypoints);
+      renderRows();
+      window.bootstrap?.Modal?.getInstance(wpNumberModalEl)?.hide();
+      setWpStatus(`Dot <b>#${removedG}</b> dihapus. Sisa ${countUniqueSteps(s.waypoints)} step (${s.waypoints.length} dot).`, "warning");
+    });
+
+    btnWpModeBranch?.addEventListener("click", () => {
+      setPanMode(false);
+      activeTarget = { type: "wpBranch" };
+      branchTargetG = null;
+      wpOrderSequence = [];
+      renderTargetChips();
+      setWpStatus("Mode <b>Cabang OR</b> aktif: (1) klik dot sumber (misal <b>#40</b>), lalu (2) klik posisi cabang lain untuk menambah <b>#40</b> ganda atau klik dot lain untuk menggabungkannya jadi <b>#40</b>.", "warning");
       drawPreview();
     });
 
     btnWpModeOrder?.addEventListener("click", () => {
+      setPanMode(false);
       activeTarget = { type: "wpOrder" };
+      branchTargetG = null;
       wpOrderSequence = [];
       renderTargetChips();
       setWpStatus("Mode <b>Urutkan Dot</b> aktif: klik dot satu per satu sesuai urutan jalur robot dari Start ke Finish (1 → 2 → 3 → …).", "success");
@@ -1097,16 +1685,19 @@
     });
 
     btnWpModeDelete?.addEventListener("click", () => {
+      setPanMode(false);
       activeTarget = { type: "wpDelete" };
+      branchTargetG = null;
       wpOrderSequence = [];
       renderTargetChips();
-      setWpStatus("Mode <b>Hapus Dot</b> aktif: klik dot mana saja untuk menghapusnya (urutan otomatis dirapikan kembali).", "danger");
+      setWpStatus("Mode <b>Hapus Dot</b> aktif: klik dot mana saja untuk menghapusnya (urutan otomatis dirapikan kembali, cabang OR tetap terjaga).", "danger");
       drawPreview();
     });
 
     btnWpApplyRadius?.addEventListener("click", () => {
       const s = getActiveWpStart();
       if (!s || !s.waypoints.length) return;
+      pushUndoSnapshot();
       const r = Math.max(15, Math.min(300, Number(wpRadiusInput?.value) || 45));
       s.waypoints.forEach((wp) => { wp.r = r; });
       renderRows();
@@ -1148,6 +1739,7 @@
         return;
       }
 
+      pushUndoSnapshot();
       to.waypoints = mirrored.waypoints.map((wp, i) => ({
         g: Number(wp.g) || i + 1,
         x: wp.x,
@@ -1175,16 +1767,55 @@
       const s = getActiveWpStart();
       if (!s || !s.waypoints.length) return;
       if (!confirm(`Hapus semua ${s.waypoints.length} dot untuk Start ${s.label || s.id}?`)) return;
+      pushUndoSnapshot();
       s.waypoints = [];
       wpOrderSequence = [];
       renderRows();
       setWpStatus(`Semua dot untuk <b>${s.label || s.id}</b> telah dikosongkan.`, "secondary");
     });
 
-    // Zoom controls on preview
-    document.getElementById("previewZoomIn")?.addEventListener("click", () => { previewZoom = Math.min(4, previewZoom * 1.35); drawPreview(); });
-    document.getElementById("previewZoomOut")?.addEventListener("click", () => { previewZoom = Math.max(0.5, previewZoom / 1.35); drawPreview(); });
-    document.getElementById("previewZoomFit")?.addEventListener("click", () => { previewZoom = 1; drawPreview(); });
+    btnWpUndo?.addEventListener("click", performUndo);
+    btnWpRedo?.addEventListener("click", performRedo);
+
+    // Zoom & Free Hand Pan controls on preview (Corel-style)
+    btnPreviewPan?.addEventListener("click", () => setPanMode(!panMode));
+    document.getElementById("previewZoomIn")?.addEventListener("click", () => zoomPreviewAt(1.35));
+    document.getElementById("previewZoomOut")?.addEventListener("click", () => zoomPreviewAt(1 / 1.35));
+    btnPreviewZoomFit?.addEventListener("click", () => resetPreviewCamera());
+
+    // Shortcut Keyboard: Ctrl+Z (Undo), Ctrl+Y / Ctrl+Shift+Z (Redo), tahan Spasi (Free Hand Pan)
+    const isTypingField = (el) => el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+    window.addEventListener("keydown", (e) => {
+      if (isTypingField(document.activeElement) || document.querySelector(".modal.show")) return;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k === "z" && !e.shiftKey) {
+          e.preventDefault();
+          performUndo();
+          return;
+        }
+        if (k === "y" || (k === "z" && e.shiftKey)) {
+          e.preventDefault();
+          performRedo();
+          return;
+        }
+      }
+      if (e.code === "Space" && !spacePanDown) {
+        spacePanDown = true;
+        updateCanvasCursor();
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      if (e.code === "Space" && spacePanDown) {
+        spacePanDown = false;
+        updateCanvasCursor();
+      }
+    });
+    window.addEventListener("blur", () => {
+      spacePanDown = false;
+      activePan = null;
+      updateCanvasCursor();
+    });
 
     document.getElementById("btnClearFinish")?.addEventListener("click", () => {
       finAx.value = ""; finAy.value = ""; finBx.value = ""; finBy.value = "";

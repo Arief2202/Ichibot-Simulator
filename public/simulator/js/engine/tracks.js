@@ -524,20 +524,21 @@ const _mod = __runFactory(t => {
         x: e,
         y: r,
         r: n
-      }) => e + n >= o && e - n <= s && r + n >= a && r - n <= f && function(t, e, r, n) {
-        let i = !1;
-        for (let o = 0; o < n.length; o++) {
-          let a = n[o],
-            s = n[(o + 1) % n.length],
-            f = s.x - a.x,
-            u = s.y - a.y,
-            h = f * f + u * u,
-            l = h > 0 ? ((t - a.x) * f + (e - a.y) * u) / h : 0;
-          if (l = l < 0 ? 0 : l > 1 ? 1 : l, Math.hypot(a.x + l * f - t, a.y + l * u - e) <= r) return !0;
-          a.y > e != s.y > e && t < a.x + (e - a.y) / u * f && (i = !i)
+      }) => {
+        if (e + n < o || e - n > s || r + n < a || r - n > f || !t.length) return !1;
+        if (t.length === 1) return Math.hypot(t[0].x - e, t[0].y - r) <= n;
+        for (let idx = 0; idx < t.length - 1; idx++) {
+          let p1 = t[idx],
+            p2 = t[idx + 1],
+            dx = p2.x - p1.x,
+            dy = p2.y - p1.y,
+            lenSq = dx * dx + dy * dy,
+            proj = lenSq > 0 ? ((e - p1.x) * dx + (r - p1.y) * dy) / lenSq : 0;
+          proj = proj < 0 ? 0 : proj > 1 ? 1 : proj;
+          if (Math.hypot(p1.x + proj * dx - e, p1.y + proj * dy - r) <= n) return !0;
         }
-        return i
-      }(e, r, n, t);
+        return !1;
+      };
       for (let t = this.reached; t < this.steps.length; t++) {
         let e = this.steps[t].find(t => u(i[t]));
         if (void 0 !== e) {

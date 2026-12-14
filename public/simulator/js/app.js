@@ -8,7 +8,7 @@ import {
   loadTrackRaster,
   trackWithStart,
 } from "./engine/tracks.js";
-import { MAX_NUM_CP } from "./engine/firmware.js";
+import { MAX_NUM_CP, emptyPlan } from "./engine/firmware.js";
 import { RobotUi } from "./engine/robot-ui.js";
 import {
   SimulationRunner,
@@ -21,6 +21,8 @@ import {
 import { renderArena } from "./engine/renderer.js";
 import { LcdPanelController } from "./ui/lcd-panel.js";
 import { PlanEditorController, populatePlanEditorModalOptions } from "./ui/plan-editor.js";
+import { downloadExcelBackup, importExcelBackup } from "./ui/excel-backup.js";
+import { TrackLeaderboardController } from "./ui/leaderboard.js";
 
 const FREE_MOVE_SPEEDS = [0.5, 1, 2, 4];
 const SIM_SPEEDS = [0.25, 0.5, 1, 2, 4];
@@ -298,6 +300,19 @@ export async function bootSimulator(config = {}) {
     if (el) el.textContent = msg;
   };
 
+  const leaderboard = new TrackLeaderboardController({
+    csrfToken: config.csrfToken || "",
+    isAuthenticated,
+    onToast: showToast,
+  });
+
+  const syncResetPlanLabel = () => {
+    const planNo = (state.activePlan ?? 0) + 1;
+    document.querySelectorAll(".js-reset-plan-label").forEach((el) => {
+      el.textContent = `Reset Plan ${planNo}`;
+    });
+  };
+
   const showShortcutWarning = (reason) => {
     const modalEl = $("shortcutWarningModal");
     const msgEl = $("shortcutWarningMessage");
@@ -467,13 +482,16 @@ export async function bootSimulator(config = {}) {
     const cpPose = isBattleMode ? null : getSelectedCpPose(state);
     const finalTrack = cpPose ? { ...withStart, start: cpPose } : withStart;
 
-    runner = new SimulationRunner(finalTrack, [...state.plans], state.settings, state.physics, state.activePlan);
-    runner.fromCheckpoint = !!cpPose;
+    runner = new SimulationRunner(finalTrack, [...state.plans], state.settings, state.physics, state.activePlan, {
+      fromCheckpoint: !!cpPose,
+      originStart: withStart.start,
+    });
     paused = false;
     lastSnapshot = runner.snapshot();
     syncControls();
     syncStopOverlay();
     syncLapTimes();
+    syncTelemetry(lastSnapshot);
   }
 
   async function ensureTrackLoaded() {
@@ -618,6 +636,7 @@ export async function bootSimulator(config = {}) {
 
     const titleEl = $("activeTrackTitle");
     if (titleEl) titleEl.textContent = track.name;
+    syncResetPlanLabel();
 
     // Pemilihan Start Dinamis (2, 3, 4+ warna sesuai konfigurasi track) di bawah LCD dock
     // Di mobile, baris dock selalu tampil untuk tombol Speed; tombol Start muncul bila track punya starts[]
@@ -744,17 +763,39 @@ export async function bootSimulator(config = {}) {
     syncTopBar();
   }
 
+  let stopOverlayTimer = null;
+  function hideStopOverlay() {
+    clearTimeout(stopOverlayTimer);
+    stopOverlayTimer = null;
+    $("stopResultOverlay")?.classList.add("d-none");
+  }
+  $("btnCloseStopOverlay")?.addEventListener("click", hideStopOverlay);
+
   function syncStopOverlay() {
     const fin = runner?.finished;
     const box = $("stopResultOverlay");
     if (!box) return;
-    if (!fin) {
+    clearTimeout(stopOverlayTimer);
+    stopOverlayTimer = null;
+    if (!fin || fin.shortcut) {
       box.classList.add("d-none");
       return;
     }
     box.classList.remove("d-none");
     $("stopTimeText").textContent = `${(fin.timeMs / 1000).toFixed(2)} s`;
     $("stopPlanText").textContent = `P${fin.plan} · I:${String(fin.index).padStart(3, "0")}`;
+    const wpEl = $("stopWaypointText");
+    if (wpEl) {
+      const wpTotal = Number(fin.wpTotal ?? runner?.comp?.steps?.length) || 0;
+      const wpReached = Number(fin.wpReached ?? runner?.comp?.reached) || 0;
+      if (wpTotal > 0) {
+        wpEl.classList.remove("d-none");
+        wpEl.textContent = `Point terlewati ${wpReached}/${wpTotal}`;
+        wpEl.className = `font-mono small mt-1 ${wpReached >= wpTotal ? "text-success fw-semibold" : "text-info"}`;
+      } else {
+        wpEl.classList.add("d-none");
+      }
+    }
     const reasonEl = $("stopReasonText");
     reasonEl.textContent = fin.reason;
     const isErr = fin.lostLine || fin.reason.startsWith("Keluar");
@@ -764,6 +805,7 @@ export async function bootSimulator(config = {}) {
       reasonEl.textContent = "FINISH TANPA ERROR!";
     }
     reasonEl.className = `small fw-semibold ${isErr ? "text-danger" : "text-success"}`;
+    stopOverlayTimer = setTimeout(hideStopOverlay, 2500);
   }
 
   function syncLapTimes() {
@@ -795,6 +837,25 @@ export async function bootSimulator(config = {}) {
     if (timeEl) timeEl.textContent = `${(snap.runMs / 1000).toFixed(2)} s`;
     if (idxEl) idxEl.textContent = `i:${String(snap.indexNow).padStart(3, "0")}`;
     if (phaseEl) phaseEl.textContent = snap.phase || "-";
+
+    // Update progres point jalur (tampil di atas tombol & layar robot untuk Mobile & Desktop)
+    const wpWrap = $("waypointProgressWrap");
+    const wpText = $("waypointProgressText");
+    const hudBar = $("robotHudBar");
+    if (wpWrap && wpText) {
+      const comp = snap.comp;
+      if (comp && comp.total > 0) {
+        wpWrap.classList.remove("d-none");
+        hudBar?.classList.remove("d-lg-none");
+        wpText.textContent = `${comp.reached}/${comp.total}`;
+        const doneAll = comp.reached >= comp.total;
+        const isSc = Boolean(snap.finished?.shortcut);
+        wpText.className = `font-mono ${isSc ? "text-warning" : doneAll ? "text-success" : "text-light"}`;
+      } else {
+        wpWrap.classList.add("d-none");
+        hudBar?.classList.add("d-lg-none");
+      }
+    }
 
     // Update 14-sensor LED bar (S14 left -> S1 right)
     const bar = $("sensorLedBar");
@@ -1063,37 +1124,73 @@ export async function bootSimulator(config = {}) {
     });
   });
 
-  // Export JSON
-  $("btnExportJson")?.addEventListener("click", () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `ichibot-simulator-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-    showToast("Backup JSON diunduh.");
+  // Export Excel (.xlsx — format ichibot-robot-backup-v1, desktop & mobile menu)
+  document.querySelectorAll('[data-action="export-excel"]').forEach((btn) => {
+    btn.addEventListener("click", () => {
+      try {
+        const filename = downloadExcelBackup(state);
+        showToast(`Backup Excel "${filename}" diunduh.`);
+      } catch (err) {
+        console.error("Export Excel error:", err);
+        showToast("Gagal membuat file Excel.");
+      }
+    });
   });
 
-  // Import JSON
-  $("btnImportJson")?.addEventListener("click", () => $("inputImportJson")?.click());
-  $("inputImportJson")?.addEventListener("change", async (e) => {
+  // Import Excel (.xlsx / .xls — format ichibot-robot-backup-v1, desktop & mobile menu)
+  document.querySelectorAll('[data-action="import-excel"]').forEach((btn) => {
+    btn.addEventListener("click", () => $("inputImportExcel")?.click());
+  });
+  $("inputImportExcel")?.addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const txt = await file.text();
-      state = parseSavedState(txt, tracks);
+      const buf = await file.arrayBuffer();
+      const res = importExcelBackup(buf, state, tracks);
+      state = res.state;
       persistState();
       await ensureTrackLoaded();
       rebuildRunner();
       if (activeView === "table") planEditor.render();
-      showToast(`Backup "${file.name}" berhasil dimuat.`);
-    } catch {
-      showToast("File JSON tidak valid.");
+      showToast(`Backup Excel "${file.name}" berhasil dimuat (${res.importedPlansCount} Plan).`);
+    } catch (err) {
+      console.error("Import Excel error:", err);
+      showToast(err?.message || "File Excel tidak valid.");
     }
     e.target.value = "";
   });
 
-  // Reset Default Data
+  // Reset Plan Aktif (mis. "Reset Plan 5")
+  document.querySelectorAll('[data-action="reset-plan"]').forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const planNo = (state.activePlan ?? 0) + 1;
+      const planName = state.plans[state.activePlan]?.settings?.planName || `Plan ${planNo}`;
+      const titleEl = $("resetPlanModalTitle");
+      const bodyEl = $("resetPlanModalBody");
+      if (titleEl) titleEl.textContent = `Reset Plan ${planNo}?`;
+      if (bodyEl) {
+        bodyEl.innerHTML = `Semua index, pengaturan, dan checkpoint pada <strong class="text-light">Plan ${planNo} (${planName})</strong> akan dikembalikan ke setelan kosong awal. Plan lainnya tidak berubah.`;
+      }
+      const modalEl = $("resetPlanModal");
+      if (modalEl && window.bootstrap?.Modal) {
+        window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      }
+    });
+  });
+  $("btnConfirmResetPlan")?.addEventListener("click", () => {
+    const planIdx = state.activePlan ?? 0;
+    const planNo = planIdx + 1;
+    const nextPlans = state.plans.slice();
+    nextPlans[planIdx] = emptyPlan(planNo);
+    state.plans = nextPlans;
+    persistState();
+    rebuildRunner();
+    if (activeView === "table") planEditor.render();
+    showToast(`Plan ${planNo} berhasil di-reset.`);
+    window.bootstrap?.Modal.getInstance($("resetPlanModal"))?.hide();
+  });
+
+  // Reset Factory Setting
   $("btnConfirmResetDefault")?.addEventListener("click", async () => {
     const keepTrackId = config.lockedTrackSlug || state.trackId;
     state = createDefaultState();
@@ -1106,7 +1203,7 @@ export async function bootSimulator(config = {}) {
     await ensureTrackLoaded();
     rebuildRunner();
     if (activeView === "table") planEditor.render();
-    showToast("Data bawaan berhasil dipulihkan.");
+    showToast("Reset Factory Setting berhasil dipulihkan.");
     const modal = window.bootstrap?.Modal.getInstance($("resetDefaultModal"));
     modal?.hide();
   });
@@ -1122,6 +1219,7 @@ export async function bootSimulator(config = {}) {
   // Initial load & start main RAF loop
   await ensureTrackLoaded();
   rebuildRunner();
+  leaderboard.load(state.trackId);
   if (isBattleMode) {
     updateBattleHeaderUi();
     sendBattleTelemetry("ready", true);
@@ -1181,6 +1279,7 @@ export async function bootSimulator(config = {}) {
           zoom,
           insetBottom: window.innerWidth >= 992 ? 64 * dpr : 0,
           checkpoints: cpMarkers,
+          missedWaypoints: runner.finished?.shortcut ? runner.finished.missedWaypoints : null,
           followIndex: 0,
         }
       );
@@ -1190,8 +1289,19 @@ export async function bootSimulator(config = {}) {
         syncControls();
       }
       if (runner.laps.length !== lastLapCount) {
+        const grew = runner.laps.length > lastLapCount;
         lastLapCount = runner.laps.length;
         syncLapTimes();
+        // Catat ke Leaderboard jika selesai penuh dari Start (bukan Checkpoint) tanpa error/shortcut!
+        const isFullStartRun = !runner.fromCheckpoint && (state.plans[state.activePlan]?.settings.selectedCp ?? 0) === 0;
+        const allWpDone = !runner.comp || runner.comp.reached >= runner.comp.steps.length;
+        if (grew && isFullStartRun && allWpDone && !runner.fw?.lostLine && !runner.finished?.shortcut) {
+          const lapMs = runner.laps[runner.laps.length - 1];
+          leaderboard.submitTime(state.trackId, lapMs, {
+            startId: state.startId,
+            planNo: state.activePlan + 1,
+          });
+        }
         // Battle Mode: melewati garis finish (a->b) tanpa error -> langsung FINISH!
         if (isBattleMode && battleStatus === "running" && runner.laps.length > 0 && !runner.fw?.lostLine) {
           const finishTime = runner.laps[0];
@@ -1208,6 +1318,17 @@ export async function bootSimulator(config = {}) {
         lastFinObj = runner.finished;
         if (lastFinObj?.shortcut) {
           showShortcutWarning(lastFinObj.reason);
+        } else if (lastFinObj && !runner.track.finish) {
+          // Lintasan tanpa garis Finish A-B: menyelesaikan plan bersih dari Start & semua point terlewati -> catat Leaderboard!
+          const isFullStartRun = !runner.fromCheckpoint && (state.plans[state.activePlan]?.settings.selectedCp ?? 0) === 0;
+          const isClean = !lastFinObj.lostLine && !lastFinObj.reason.startsWith("Keluar") && lastFinObj.reason !== "Dihentikan";
+          const allWpDone = !runner.comp || runner.comp.reached >= runner.comp.steps.length;
+          if (isFullStartRun && isClean && allWpDone) {
+            leaderboard.submitTime(state.trackId, lastFinObj.timeMs, {
+              startId: state.startId,
+              planNo: state.activePlan + 1,
+            });
+          }
         }
         if (isBattleMode && lastFinObj && battleStatus === "running") {
           const isErr = Boolean(lastFinObj.shortcut || lastFinObj.lostLine || lastFinObj.reason.startsWith("Keluar") || lastFinObj.reason === "Dihentikan");

@@ -9,7 +9,7 @@
  *   berkali-kali, dan HANYA berhenti untuk tim yang berhasil mencapai finish tanpa error!
  */
 import { buildTrackFromApi, loadTrackRaster, trackWithStart } from "./engine/tracks.js";
-import { SimulationRunner, parseSavedState } from "./engine/physics.js";
+import { SimulationRunner, parseSavedState, collectMissedWaypoints } from "./engine/physics.js";
 import { renderArena } from "./engine/renderer.js";
 
 function fmtSec(ms) {
@@ -99,6 +99,7 @@ export async function bootBattleArena({
       retryCount: 0,
       finishMs: null,  // Frozen continuous race clock when robot cleanly finishes!
       errorReason: null,
+      missedWaypoints: [],
       trailResetSeq: 0,
       lastFinishedObj: null,
       lastLapCount: 0,
@@ -146,6 +147,7 @@ export async function bootBattleArena({
     sl.lastLapCount = 0;
     sl.trailResetSeq += 1;
     sl.errorReason = null;
+    sl.missedWaypoints = [];
     if (incrementRetry) sl.retryCount += 1;
 
     if (autoStart) {
@@ -233,6 +235,9 @@ export async function bootBattleArena({
         finishMs: sl.finishMs,
         retryCount: sl.retryCount,
         errorReason: sl.errorReason,
+        wpReached: snap.comp ? snap.comp.reached : 0,
+        wpTotal: snap.comp ? snap.comp.total : 0,
+        missedWaypoints: sl.status === "error" && sl.missedWaypoints?.length ? sl.missedWaypoints : undefined,
         trailResetSeq: sl.trailResetSeq,
       });
     }
@@ -569,6 +574,9 @@ export async function bootBattleArena({
         if (isErr) {
           sl.status = "error";
           sl.errorReason = r.finished.reason;
+          sl.missedWaypoints = r.finished.shortcut
+            ? (Array.isArray(r.finished.missedWaypoints) ? r.finished.missedWaypoints : collectMissedWaypoints(r.comp))
+            : [];
           if (r.finished.shortcut && wsConnected && ws?.readyState === WebSocket.OPEN) {
             try {
               ws.send(JSON.stringify({
@@ -576,6 +584,7 @@ export async function bootBattleArena({
                 event: "shortcut",
                 targetSlot: sl.slotId,
                 message: r.finished.reason,
+                missedWaypoints: sl.missedWaypoints,
               }));
             } catch {}
           }
@@ -586,6 +595,7 @@ export async function bootBattleArena({
             const msg = `SHORTCUT / JALUR BELUM LENGKAP! Baru melewati ${r.comp.reached}/${r.comp.steps.length} titik jalur.`;
             sl.status = "error";
             sl.errorReason = msg;
+            sl.missedWaypoints = collectMissedWaypoints(r.comp);
             if (wsConnected && ws?.readyState === WebSocket.OPEN) {
               try {
                 ws.send(JSON.stringify({
@@ -593,6 +603,7 @@ export async function bootBattleArena({
                   event: "shortcut",
                   targetSlot: sl.slotId,
                   message: msg,
+                  missedWaypoints: sl.missedWaypoints,
                 }));
               } catch {}
             }
