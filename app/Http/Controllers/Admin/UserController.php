@@ -21,10 +21,13 @@ class UserController extends Controller
             ->withCount('simulatorState')
             ->when($q !== '', function ($query) use ($q) {
                 $query->where(function ($sub) use ($q) {
-                    $sub->where('name', 'like', "%{$q}%")
+                    $sub->where('id_angkatan', 'like', "%{$q}%")
+                        ->orWhere('name', 'like', "%{$q}%")
                         ->orWhere('username', 'like', "%{$q}%")
                         ->orWhere('email', 'like', "%{$q}%")
-                        ->orWhere('team_name', 'like', "%{$q}%");
+                        ->orWhere('team_name', 'like', "%{$q}%")
+                        ->orWhere('nis', 'like', "%{$q}%")
+                        ->orWhere('nisn', 'like', "%{$q}%");
                 });
             })
             ->when(in_array($role, User::ROLES, true), fn ($query) => $query->where('role', $role))
@@ -56,10 +59,16 @@ class UserController extends Controller
         $isSuperadmin = $actor->isSuperadmin();
 
         $rules = [
+            'id_angkatan' => ['nullable', 'string', 'max:20', Rule::unique('users', 'id_angkatan')],
             'name' => ['required', 'string', 'max:120'],
             'username' => ['required', 'string', 'max:64', 'regex:/^[a-zA-Z0-9_.-]+$/', Rule::unique('users', 'username')],
-            'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')],
+            'email' => ['nullable', 'email', 'max:150', Rule::unique('users', 'email')],
             'team_name' => ['nullable', 'string', 'max:100'],
+            'tempat_lahir' => ['nullable', 'string', 'max:100'],
+            'tanggal_lahir' => ['nullable', 'date'],
+            'nis' => ['nullable', 'string', 'max:32'],
+            'nisn' => ['nullable', 'string', 'max:32'],
+            'alamat' => ['nullable', 'string', 'max:500'],
             'password' => ['required', 'string', 'min:6', 'confirmed'],
         ];
 
@@ -70,13 +79,19 @@ class UserController extends Controller
         $validated = $request->validate($rules);
 
         $user = User::create([
+            'id_angkatan' => filled($validated['id_angkatan'] ?? null) ? trim($validated['id_angkatan']) : null,
             'name' => $validated['name'],
             'username' => strtolower($validated['username']),
-            'email' => strtolower($validated['email']),
+            'email' => filled($validated['email'] ?? null) ? strtolower(trim($validated['email'])) : null,
             'role' => $isSuperadmin ? $validated['role'] : 'anggota',
-            'team_name' => $validated['team_name'] ?? null,
+            'team_name' => filled($validated['team_name'] ?? null) ? trim($validated['team_name']) : null,
             'is_active' => $request->boolean('is_active'),
             'password' => Hash::make($validated['password']),
+            'tempat_lahir' => filled($validated['tempat_lahir'] ?? null) ? trim($validated['tempat_lahir']) : null,
+            'tanggal_lahir' => $validated['tanggal_lahir'] ?? null,
+            'nis' => filled($validated['nis'] ?? null) ? trim($validated['nis']) : null,
+            'nisn' => filled($validated['nisn'] ?? null) ? trim($validated['nisn']) : null,
+            'alamat' => filled($validated['alamat'] ?? null) ? trim($validated['alamat']) : null,
         ]);
 
         return redirect()
@@ -106,10 +121,16 @@ class UserController extends Controller
         $isSelf = $actor->id === $user->id;
 
         $rules = [
+            'id_angkatan' => ['nullable', 'string', 'max:20', Rule::unique('users', 'id_angkatan')->ignore($user->id)],
             'name' => ['required', 'string', 'max:120'],
             'username' => ['required', 'string', 'max:64', 'regex:/^[a-zA-Z0-9_.-]+$/', Rule::unique('users', 'username')->ignore($user->id)],
-            'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)],
+            'email' => ['nullable', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)],
             'team_name' => ['nullable', 'string', 'max:100'],
+            'tempat_lahir' => ['nullable', 'string', 'max:100'],
+            'tanggal_lahir' => ['nullable', 'date'],
+            'nis' => ['nullable', 'string', 'max:32'],
+            'nisn' => ['nullable', 'string', 'max:32'],
+            'alamat' => ['nullable', 'string', 'max:500'],
             'password' => ['nullable', 'string', 'min:6', 'confirmed'],
         ];
 
@@ -124,12 +145,18 @@ class UserController extends Controller
         $isActive = $isSelf ? true : $request->boolean('is_active');
 
         $payload = [
+            'id_angkatan' => filled($validated['id_angkatan'] ?? null) ? trim($validated['id_angkatan']) : null,
             'name' => $validated['name'],
             'username' => strtolower($validated['username']),
-            'email' => strtolower($validated['email']),
+            'email' => filled($validated['email'] ?? null) ? strtolower(trim($validated['email'])) : null,
             'role' => $role,
-            'team_name' => $validated['team_name'] ?? null,
+            'team_name' => filled($validated['team_name'] ?? null) ? trim($validated['team_name']) : null,
             'is_active' => $isActive,
+            'tempat_lahir' => filled($validated['tempat_lahir'] ?? null) ? trim($validated['tempat_lahir']) : null,
+            'tanggal_lahir' => $validated['tanggal_lahir'] ?? null,
+            'nis' => filled($validated['nis'] ?? null) ? trim($validated['nis']) : null,
+            'nisn' => filled($validated['nisn'] ?? null) ? trim($validated['nisn']) : null,
+            'alamat' => filled($validated['alamat'] ?? null) ? trim($validated['alamat']) : null,
         ];
 
         if (! empty($validated['password'])) {

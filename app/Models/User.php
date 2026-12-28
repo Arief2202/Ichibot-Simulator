@@ -19,6 +19,7 @@ class User extends Authenticatable
      * @var list<string>
      */
     protected $fillable = [
+        'id_angkatan',
         'name',
         'username',
         'email',
@@ -26,6 +27,11 @@ class User extends Authenticatable
         'role',
         'team_name',
         'is_active',
+        'tempat_lahir',
+        'tanggal_lahir',
+        'nis',
+        'nisn',
+        'alamat',
     ];
 
     /**
@@ -49,6 +55,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'tanggal_lahir' => 'date',
         ];
     }
 

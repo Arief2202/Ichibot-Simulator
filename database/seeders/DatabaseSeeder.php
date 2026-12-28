@@ -15,63 +15,16 @@ class DatabaseSeeder extends Seeder
         User::updateOrCreate(
             ['email' => 'superadmin@ichibot.local'],
             [
-                'name' => 'Superadmin Ichibot',
+                'id_angkatan' => '00000',
+                'name' => 'Super Admin',
                 'username' => 'superadmin',
-                'password' => Hash::make('superadmin123'),
+                'password' => Hash::make('Lupa121q'),
                 'role' => 'superadmin',
                 'team_name' => 'Pusat',
                 'is_active' => true,
             ]
         );
-
-        User::updateOrCreate(
-            ['email' => 'panitia@ichibot.local'],
-            [
-                'name' => 'Panitia Arena',
-                'username' => 'panitia',
-                'password' => Hash::make('panitia123'),
-                'role' => 'panitia',
-                'team_name' => 'Juri Arena',
-                'is_active' => true,
-            ]
-        );
-
-        User::updateOrCreate(
-            ['email' => 'admin@ichibot.local'],
-            [
-                'name' => 'Admin Users',
-                'username' => 'admin',
-                'password' => Hash::make('admin123'),
-                'role' => 'admin',
-                'team_name' => 'Administrasi',
-                'is_active' => true,
-            ]
-        );
-
-        User::updateOrCreate(
-            ['email' => 'peserta1@ichibot.local'],
-            [
-                'name' => 'Anggota Merah (Demo)',
-                'username' => 'peserta1',
-                'password' => Hash::make('peserta123'),
-                'role' => 'anggota',
-                'team_name' => 'Tim Merah A',
-                'is_active' => true,
-            ]
-        );
-
-        User::updateOrCreate(
-            ['email' => 'peserta2@ichibot.local'],
-            [
-                'name' => 'Anggota Biru (Demo)',
-                'username' => 'peserta2',
-                'password' => Hash::make('peserta123'),
-                'role' => 'anggota',
-                'team_name' => 'Tim Biru B',
-                'is_active' => true,
-            ]
-        );
-
+        
         // Built-in competition & practice tracks
         $halfPi = M_PI / 2;
         $tracks = [
@@ -246,5 +199,8 @@ class DatabaseSeeder extends Seeder
                 array_merge($track, ['is_visible' => true])
             );
         }
+
+        // Seed seluruh anggota Angkatan 7 - 18 dari spreadsheet
+        $this->call(AngkatanUsersSeeder::class);
     }
 }

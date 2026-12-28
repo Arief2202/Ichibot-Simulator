@@ -31,12 +31,17 @@
 
     <div class="card-body">
       <div class="row g-3">
-        <div class="col-md-6">
+        <div class="col-md-4">
+          <label class="form-label small text-secondary">ID Angkatan</label>
+          <input type="text" name="id_angkatan" value="{{ old('id_angkatan', $user->id_angkatan) }}"
+            class="form-control form-control-sm bg-dark text-light border-secondary font-mono" placeholder="misal: 18001">
+        </div>
+        <div class="col-md-4">
           <label class="form-label small text-secondary">Nama Lengkap *</label>
           <input type="text" name="name" value="{{ old('name', $user->name) }}" required
             class="form-control form-control-sm bg-dark text-light border-secondary">
         </div>
-        <div class="col-md-6">
+        <div class="col-md-4">
           <label class="form-label small text-secondary">Nama Tim / Sekolah / Instansi</label>
           <input type="text" name="team_name" value="{{ old('team_name', $user->team_name) }}"
             class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="Tim Robot A">
@@ -45,12 +50,12 @@
         <div class="col-md-6">
           <label class="form-label small text-secondary">Username *</label>
           <input type="text" name="username" value="{{ old('username', $user->username) }}" required
-            class="form-control form-control-sm bg-dark text-light border-secondary font-mono" placeholder="anggota1">
+            class="form-control form-control-sm bg-dark text-light border-secondary font-mono" placeholder="18001">
         </div>
         <div class="col-md-6">
-          <label class="form-label small text-secondary">Email *</label>
-          <input type="email" name="email" value="{{ old('email', $user->email) }}" required
-            class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="anggota1@ichibot.local">
+          <label class="form-label small text-secondary">Email (opsional)</label>
+          <input type="email" name="email" value="{{ old('email', $user->email) }}"
+            class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="Kosongkan jika tidak ada">
         </div>
 
         @if ($canSelectRole ?? auth()->user()->isSuperadmin())
@@ -102,6 +107,34 @@
           <label class="form-label small text-secondary">Konfirmasi Password</label>
           <input type="password" name="password_confirmation" {{ $isEdit ? '' : 'required' }}
             class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="Ulangi password">
+        </div>
+
+        <div class="col-12"><hr class="border-secondary-subtle my-1"></div>
+
+        <div class="col-md-3">
+          <label class="form-label small text-secondary">Tempat Lahir</label>
+          <input type="text" name="tempat_lahir" value="{{ old('tempat_lahir', $user->tempat_lahir) }}"
+            class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="Surabaya">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small text-secondary">Tanggal Lahir</label>
+          <input type="date" name="tanggal_lahir" value="{{ old('tanggal_lahir', $user->tanggal_lahir?->format('Y-m-d')) }}"
+            class="form-control form-control-sm bg-dark text-light border-secondary font-mono">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small text-secondary">NIS</label>
+          <input type="text" name="nis" value="{{ old('nis', $user->nis) }}"
+            class="form-control form-control-sm bg-dark text-light border-secondary font-mono">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small text-secondary">NISN</label>
+          <input type="text" name="nisn" value="{{ old('nisn', $user->nisn) }}"
+            class="form-control form-control-sm bg-dark text-light border-secondary font-mono">
+        </div>
+        <div class="col-12">
+          <label class="form-label small text-secondary">Alamat</label>
+          <input type="text" name="alamat" value="{{ old('alamat', $user->alamat) }}"
+            class="form-control form-control-sm bg-dark text-light border-secondary">
         </div>
       </div>
     </div>
