@@ -26,19 +26,36 @@ class RoleAccessTest extends TestCase
     {
         $user = $this->makeUser('superadmin', 'super1');
 
-        $this->actingAs($user)->get('/admin/tracks')->assertOk();
-        $this->actingAs($user)->get('/admin/users')->assertOk();
-        $this->actingAs($user)->get('/panitia/battles')->assertOk();
-        $this->actingAs($user)->get('/maps')->assertOk();
+        $this->actingAs($user)->get('/admin/tracks')
+            ->assertOk()
+            ->assertSee('ms-navbar')
+            ->assertSee('>Home<', false)
+            ->assertSee('>Battle<', false)
+            ->assertSee('>Tracks<', false)
+            ->assertSee('>Users<', false)
+            ->assertSee('>Profile<', false)
+            ->assertSee('>Logout<', false);
+        $this->actingAs($user)->get('/admin/users')->assertOk()->assertSee('ms-navbar');
+        $this->actingAs($user)->get('/panitia/battles')->assertOk()->assertSee('ms-navbar')->assertSee('>Profile<', false);
+        $this->actingAs($user)->get('/maps')
+            ->assertOk()
+            ->assertSee('ms-navbar')
+            ->assertSee('Pilih Lintasan')
+            ->assertDontSee('Pilih arena lintasan yang tersedia');
     }
 
     public function test_panitia_can_access_tracks_battles_and_play_but_not_users(): void
     {
         $user = $this->makeUser('panitia', 'panitia1');
 
-        $this->actingAs($user)->get('/admin/tracks')->assertOk();
-        $this->actingAs($user)->get('/panitia/battles')->assertOk();
-        $this->actingAs($user)->get('/maps')->assertOk();
+        $this->actingAs($user)->get('/admin/tracks')
+            ->assertOk()
+            ->assertSee('>Battle<', false)
+            ->assertSee('>Tracks<', false)
+            ->assertSee('>Profile<', false)
+            ->assertDontSee('>Users<', false);
+        $this->actingAs($user)->get('/panitia/battles')->assertOk()->assertSee('ms-navbar');
+        $this->actingAs($user)->get('/maps')->assertOk()->assertDontSee('>Users<', false);
         $this->actingAs($user)->get('/admin/users')->assertForbidden();
     }
 

@@ -10,41 +10,9 @@
   <link href="{{ asset('simulator/css/simulator.css') }}" rel="stylesheet">
 </head>
 <body>
-  <nav class="navbar navbar-expand-lg border-bottom border-secondary-subtle sticky-top" style="background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(8px);">
-    <div class="container">
-      <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="{{ route('panitia.battles.index') }}">
-        <i class="bi bi-trophy-fill text-danger"></i>
-        <span>Battle Panitia</span>
-      </a>
-      <div class="d-flex align-items-center gap-2">
-        <span class="small text-secondary d-none d-md-inline">
-          <i class="bi bi-person-badge me-1"></i>{{ auth()->user()->name }}
-          <span class="badge {{ auth()->user()->roleBadgeClass() }} ms-1 text-uppercase">{{ auth()->user()->roleLabel() }}</span>
-        </span>
-        <a href="{{ route('simulator.maps') }}" class="btn btn-sm btn-outline-light">
-          <i class="bi bi-map me-1"></i>Maps
-        </a>
-        @if (auth()->user()->canManageTracks())
-          <a href="{{ route('admin.tracks.index') }}" class="btn btn-sm btn-outline-danger">
-            <i class="bi bi-sliders me-1"></i>Lintasan
-          </a>
-        @endif
-        @if (auth()->user()->canManageUsers())
-          <a href="{{ route('admin.users.index') }}" class="btn btn-sm btn-outline-primary">
-            <i class="bi bi-people me-1"></i>Users
-          </a>
-        @endif
-        <form method="POST" action="{{ route('logout') }}" class="m-0">
-          @csrf
-          <button type="submit" class="btn btn-sm btn-outline-secondary">
-            <i class="bi bi-box-arrow-right"></i>
-          </button>
-        </form>
-      </div>
-    </div>
-  </nav>
+  @include('partials.navbar')
 
-  <main class="container py-4">
+  <main class="container py-3 pb-4">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
       <div>
         <h4 class="fw-bold mb-0"><i class="bi bi-trophy-fill text-warning me-2"></i>Daftar Room Battle</h4>

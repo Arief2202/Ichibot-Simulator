@@ -10,52 +10,9 @@
   <link href="{{ asset('simulator/css/simulator.css') }}" rel="stylesheet">
 </head>
 <body>
-  <div class="container py-4">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4 pb-3 border-bottom border-secondary-subtle">
-      <div>
-        <h4 class="fw-bold mb-1 text-light">
-          <i class="bi bi-map-fill text-danger me-2"></i>Pilih Lintasan
-        </h4>
-        <p class="text-secondary small mb-0">Pilih arena lintasan yang tersedia lalu tekan Play untuk masuk ke simulator.</p>
-      </div>
-      <div class="d-flex flex-wrap align-items-center gap-2">
-        <span class="badge text-bg-secondary font-mono">{{ $tracks->count() }} Lintasan</span>
-        @auth
-          <span class="small text-secondary d-none d-sm-inline">
-            <i class="bi bi-person-circle me-1"></i>{{ auth()->user()->name }}
-            <span class="badge {{ auth()->user()->roleBadgeClass() }} ms-1 text-uppercase">{{ auth()->user()->roleLabel() }}</span>
-          </span>
-          @if (auth()->user()->canManageBattles())
-            <a href="{{ route('panitia.battles.index') }}" class="btn btn-sm btn-outline-warning fw-semibold">
-              <i class="bi bi-trophy-fill me-1"></i>Battle Panitia
-            </a>
-          @endif
-          @if (auth()->user()->canManageTracks())
-            <a href="{{ route('admin.tracks.index') }}" class="btn btn-sm btn-outline-danger fw-semibold">
-              <i class="bi bi-map me-1"></i>Kelola Lintasan
-            </a>
-          @endif
-          @if (auth()->user()->canManageUsers())
-            <a href="{{ route('admin.users.index') }}" class="btn btn-sm btn-outline-primary fw-semibold">
-              <i class="bi bi-people me-1"></i>Kelola Users
-            </a>
-          @endif
-          <a href="{{ route('profile.edit') }}" class="btn btn-sm btn-outline-info fw-semibold">
-            <i class="bi bi-person-gear me-1"></i>Edit Profil
-          </a>
-          <form method="POST" action="{{ route('logout') }}" class="m-0">
-            @csrf
-            <button type="submit" class="btn btn-sm btn-outline-secondary">
-              <i class="bi bi-box-arrow-right"></i>
-            </button>
-          </form>
-        @else
-          <a href="{{ route('login') }}" class="btn btn-sm btn-outline-light fw-semibold">
-            <i class="bi bi-box-arrow-in-right me-1"></i>Login
-          </a>
-        @endauth
-      </div>
-    </div>
+  @include('partials.navbar', ['brandTitle' => 'Pilih Lintasan', 'brandIcon' => 'bi-map-fill'])
+
+  <div class="container py-3 pb-4">
 
     @if (session('success'))
       <div class="alert alert-success alert-dismissible fade show py-2 small" role="alert">

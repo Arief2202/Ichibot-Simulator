@@ -10,25 +10,14 @@
   <link href="{{ asset('simulator/css/simulator.css') }}" rel="stylesheet">
 </head>
 <body>
-  <div class="container py-4" style="max-width: 820px;">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4 pb-3 border-bottom border-secondary-subtle">
-      <div>
-        <h4 class="fw-bold mb-1 text-light">
-          <i class="bi bi-person-gear text-danger me-2"></i>Edit Profil
-        </h4>
-        <p class="text-secondary small mb-0">Perbarui biodata, email, dan password akun Anda.</p>
-      </div>
-      <div class="d-flex align-items-center gap-2">
-        <a href="{{ route('simulator.maps') }}" class="btn btn-sm btn-outline-light">
-          <i class="bi bi-arrow-left me-1"></i>Kembali ke Lintasan
-        </a>
-        <form method="POST" action="{{ route('logout') }}" class="m-0">
-          @csrf
-          <button type="submit" class="btn btn-sm btn-outline-secondary" title="Keluar">
-            <i class="bi bi-box-arrow-right"></i>
-          </button>
-        </form>
-      </div>
+  @include('partials.navbar')
+
+  <main class="container py-3 pb-4" style="max-width: 820px;">
+    <div class="mb-3">
+      <h4 class="fw-bold mb-1 text-light">
+        <i class="bi bi-person-gear text-danger me-2"></i>Edit Profil
+      </h4>
+      <p class="text-secondary small mb-0">Perbarui biodata, email, dan password akun Anda.</p>
     </div>
 
     @if (session('success'))
@@ -122,7 +111,7 @@
         </button>
       </div>
     </form>
-  </div>
+  </main>
 
   <script src="{{ asset('vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
 </body>
