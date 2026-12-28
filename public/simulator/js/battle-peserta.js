@@ -157,7 +157,7 @@ export async function bootBattlePeserta(config) {
     });
   };
   syncResetPlanLabel();
-  leaderboard.load(track.id);
+  leaderboard.load(track.id, mySlotId);
 
   // 3. WebSocket Connection to Panitia Room
   let ws = null;

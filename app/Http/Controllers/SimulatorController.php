@@ -156,6 +156,25 @@ class SimulatorController extends Controller
         if (! $track || ! Schema::hasTable('track_leaderboards')) {
             return response()->json([
                 'track_slug' => $slug,
+                'available' => false,
+                'unavailable_message' => 'leaderboard belom tersedia, hubungi admin',
+                'authenticated' => (bool) $request->user(),
+                'total_entries' => 0,
+                'limit' => 5,
+                'top' => [],
+                'my_entry' => null,
+            ]);
+        }
+
+        $startId = $request->query('start_id');
+        $startId = is_string($startId) && $startId !== '' ? $startId : null;
+
+        if (! $track->hasLeaderboardConfig($startId)) {
+            return response()->json([
+                'track_slug' => $track->slug,
+                'track_name' => $track->name,
+                'available' => false,
+                'unavailable_message' => 'leaderboard belom tersedia, hubungi admin',
                 'authenticated' => (bool) $request->user(),
                 'total_entries' => 0,
                 'limit' => 5,
@@ -184,6 +203,14 @@ class SimulatorController extends Controller
             'start_id' => ['nullable', 'string', 'max:32'],
             'plan_no' => ['nullable', 'integer', 'min:1', 'max:9'],
         ]);
+
+        if (! $track->hasLeaderboardConfig($validated['start_id'] ?? null)) {
+            return response()->json([
+                'ok' => false,
+                'available' => false,
+                'message' => 'leaderboard belom tersedia, hubungi admin',
+            ], 422);
+        }
 
         $newTimeMs = (int) $validated['time_ms'];
         $existing = TrackLeaderboard::where('track_id', $track->id)
@@ -278,6 +305,7 @@ class SimulatorController extends Controller
         return [
             'track_slug' => $track->slug,
             'track_name' => $track->name,
+            'available' => true,
             'authenticated' => $userId !== null,
             'total_entries' => $totalEntries,
             'limit' => $limit,

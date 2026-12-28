@@ -889,6 +889,7 @@ export async function bootSimulator(config = {}) {
     state.trackStarts = { ...(state.trackStarts || {}), [state.trackId]: startId };
     persistState();
     rebuildRunner();
+    leaderboard.load(state.trackId, state.startId);
   };
 
   $("startSlotDesktop")?.addEventListener("click", (e) => {
@@ -1232,7 +1233,7 @@ export async function bootSimulator(config = {}) {
   // Initial load & start main RAF loop
   await ensureTrackLoaded();
   rebuildRunner();
-  leaderboard.load(state.trackId);
+  leaderboard.load(state.trackId, state.startId);
   if (isBattleMode) {
     updateBattleHeaderUi();
     sendBattleTelemetry("ready", true);
@@ -1331,17 +1332,6 @@ export async function bootSimulator(config = {}) {
         lastFinObj = runner.finished;
         if (lastFinObj?.shortcut) {
           showShortcutWarning(lastFinObj.reason);
-        } else if (lastFinObj && !runner.track.finish) {
-          // Lintasan tanpa garis Finish A-B: menyelesaikan plan bersih dari Start & semua point terlewati -> catat Leaderboard!
-          const isFullStartRun = !runner.fromCheckpoint && (state.plans[state.activePlan]?.settings.selectedCp ?? 0) === 0;
-          const isClean = !lastFinObj.lostLine && !lastFinObj.reason.startsWith("Keluar") && lastFinObj.reason !== "Dihentikan";
-          const allWpDone = !runner.comp || runner.comp.reached >= runner.comp.steps.length;
-          if (isFullStartRun && isClean && allWpDone) {
-            leaderboard.submitTime(state.trackId, lastFinObj.timeMs, {
-              startId: state.startId,
-              planNo: state.activePlan + 1,
-            });
-          }
         }
         if (isBattleMode && lastFinObj && battleStatus === "running") {
           const isErr = Boolean(lastFinObj.shortcut || lastFinObj.lostLine || lastFinObj.reason.startsWith("Keluar") || lastFinObj.reason === "Dihentikan");

@@ -41,6 +41,7 @@ export class TrackLeaderboardController {
     this.isAuthenticated = Boolean(isAuthenticated);
     this.onToast = onToast;
     this.currentSlug = null;
+    this.currentStartId = null;
     this.lastPayload = null;
     this.submitting = false;
 
@@ -51,10 +52,10 @@ export class TrackLeaderboardController {
     this.mobileTitle = document.getElementById("lbMobileTitle");
 
     document.getElementById("btnRefreshLeaderboard")?.addEventListener("click", () => {
-      if (this.currentSlug) this.load(this.currentSlug);
+      if (this.currentSlug) this.load(this.currentSlug, this.currentStartId);
     });
     document.getElementById("btnOpenMobileLeaderboard")?.addEventListener("click", () => {
-      if (this.currentSlug) this.load(this.currentSlug);
+      if (this.currentSlug) this.load(this.currentSlug, this.currentStartId);
       const modalEl = document.getElementById("leaderboardModal");
       if (modalEl && window.bootstrap?.Modal) {
         window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
@@ -76,11 +77,24 @@ export class TrackLeaderboardController {
     const total = Number(payload?.total_entries) || 0;
     const trackName = payload?.track_name || "";
 
-    if (this.desktopTotal) this.desktopTotal.textContent = `${total} peserta`;
-    if (this.mobileTotal) this.mobileTotal.textContent = `${total} peserta`;
     if (this.mobileTitle && trackName) {
       this.mobileTitle.innerHTML = `<i class="bi bi-trophy-fill text-warning me-1"></i>Top ${limit} · ${escHtml(trackName)}`;
     }
+
+    if (payload?.available === false) {
+      this.desktopTotal?.classList.add("d-none");
+      this.mobileTotal?.classList.add("d-none");
+      const msg = payload.unavailable_message || "leaderboard belom tersedia, hubungi admin";
+      const html = `<div class="text-center text-secondary py-3 small"><i class="bi bi-info-circle text-warning me-1"></i>${escHtml(msg)}</div>`;
+      if (this.desktopBody) this.desktopBody.innerHTML = html;
+      if (this.mobileBody) this.mobileBody.innerHTML = html;
+      return;
+    }
+
+    this.desktopTotal?.classList.remove("d-none");
+    this.mobileTotal?.classList.remove("d-none");
+    if (this.desktopTotal) this.desktopTotal.textContent = `${total} peserta`;
+    if (this.mobileTotal) this.mobileTotal.textContent = `${total} peserta`;
 
     let html = "";
     if (topList.length === 0) {
@@ -103,17 +117,21 @@ export class TrackLeaderboardController {
     if (this.mobileBody) this.mobileBody.innerHTML = html;
   }
 
-  async load(slug) {
+  async load(slug, startId = null) {
     if (!slug) return;
+    const normStart = startId ? String(startId) : null;
+    const changed = this.currentSlug !== slug || this.currentStartId !== normStart;
     this.currentSlug = slug;
-    if (!this.lastPayload || this.lastPayload.track_slug !== slug) {
+    this.currentStartId = normStart;
+    if (!this.lastPayload || changed) {
       this.renderLoading();
     }
     try {
-      const res = await fetch(`/api/tracks/${encodeURIComponent(slug)}/leaderboard`, { cache: "no-store" });
+      const qs = normStart ? `?start_id=${encodeURIComponent(normStart)}` : "";
+      const res = await fetch(`/api/tracks/${encodeURIComponent(slug)}/leaderboard${qs}`, { cache: "no-store" });
       if (!res.ok) return;
       const payload = await res.json();
-      if (this.currentSlug === slug) {
+      if (this.currentSlug === slug && this.currentStartId === normStart) {
         this.render(payload);
       }
     } catch {}
@@ -121,6 +139,7 @@ export class TrackLeaderboardController {
 
   async submitTime(slug, timeMs, { startId = null, planNo = null } = {}) {
     if (!this.isAuthenticated || !slug || this.submitting) return null;
+    if (this.lastPayload && this.lastPayload.available === false) return null;
     const ms = Math.round(Number(timeMs) || 0);
     if (ms < 300 || ms > 600000) return null;
 
