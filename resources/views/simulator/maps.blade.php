@@ -40,6 +40,9 @@
               <i class="bi bi-people me-1"></i>Kelola Users
             </a>
           @endif
+          <a href="{{ route('profile.edit') }}" class="btn btn-sm btn-outline-info fw-semibold">
+            <i class="bi bi-person-gear me-1"></i>Edit Profil
+          </a>
           <form method="POST" action="{{ route('logout') }}" class="m-0">
             @csrf
             <button type="submit" class="btn btn-sm btn-outline-secondary">

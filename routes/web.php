@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\TrackController as AdminTrackController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BattleController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SimulatorController;
 use Illuminate\Support\Facades\Route;
 
@@ -26,8 +27,11 @@ Route::post('/api/tracks/{slug}/leaderboard', [SimulatorController::class, 'subm
 Route::get('/api/simulator/state', [SimulatorController::class, 'getState'])->name('api.simulator.state.get');
 Route::post('/api/simulator/state', [SimulatorController::class, 'saveState'])->name('api.simulator.state.save');
 
-// Battle Real-Time APIs & Peserta Arena
+// Battle Real-Time APIs, Peserta Arena & Edit Profil
 Route::middleware('auth')->group(function () {
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+
     Route::get('/battle/{battle:code}', [BattleController::class, 'play'])->name('battle.play');
     Route::post('/api/battles/{code}/telemetry', [BattleController::class, 'pushTelemetry'])->name('api.battles.telemetry');
     Route::get('/api/battles/{code}/live', [BattleController::class, 'liveState'])->name('api.battles.live');

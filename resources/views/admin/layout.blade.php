@@ -51,10 +51,10 @@
         </ul>
 
         <div class="d-flex align-items-center gap-2">
-          <span class="small text-secondary d-none d-md-inline">
+          <a href="{{ route('profile.edit') }}" class="small text-secondary text-decoration-none d-none d-md-inline" title="Edit Profil">
             <i class="bi bi-person-badge me-1"></i>{{ auth()->user()->name }}
             <span class="badge {{ auth()->user()->roleBadgeClass() }} ms-1 text-uppercase">{{ auth()->user()->roleLabel() }}</span>
-          </span>
+          </a>
           <form method="POST" action="{{ route('logout') }}" class="m-0">
             @csrf
             <button type="submit" class="btn btn-sm btn-outline-secondary">
