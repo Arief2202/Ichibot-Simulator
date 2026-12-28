@@ -7,10 +7,15 @@ use App\Http\Controllers\BattleController;
 use App\Http\Controllers\SimulatorController;
 use Illuminate\Support\Facades\Route;
 
+// Authentication (Landing / Login Page at /)
+Route::get('/', [AuthController::class, 'showLogin'])->name('login');
+Route::post('/', [AuthController::class, 'login'])->name('login.submit');
+Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
 // Public / Simulator Maps & Play
-Route::get('/', [SimulatorController::class, 'selectTrack'])->name('simulator.maps');
+Route::get('/maps', [SimulatorController::class, 'selectTrack'])->name('simulator.maps');
 Route::get('/play/{slug}', [SimulatorController::class, 'play'])->name('simulator.play');
-Route::redirect('/simulator', '/');
+Route::redirect('/simulator', '/maps');
 
 // Simulator JSON APIs
 Route::get('/api/tracks', [SimulatorController::class, 'tracks'])->name('api.tracks');
@@ -43,11 +48,6 @@ Route::prefix('panitia')
         Route::post('/battles/{battle:code}/close', [BattleController::class, 'closeMatch'])->name('battles.close');
         Route::delete('/battles/{battle:code}', [BattleController::class, 'destroy'])->name('battles.destroy');
     });
-
-// Authentication
-Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
-Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 // Panel Management (Superadmin, Panitia, Admin)
 Route::prefix('admin')

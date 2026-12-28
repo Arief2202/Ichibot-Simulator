@@ -29,7 +29,7 @@ class RoleAccessTest extends TestCase
         $this->actingAs($user)->get('/admin/tracks')->assertOk();
         $this->actingAs($user)->get('/admin/users')->assertOk();
         $this->actingAs($user)->get('/panitia/battles')->assertOk();
-        $this->actingAs($user)->get('/')->assertOk();
+        $this->actingAs($user)->get('/maps')->assertOk();
     }
 
     public function test_panitia_can_access_tracks_battles_and_play_but_not_users(): void
@@ -38,7 +38,7 @@ class RoleAccessTest extends TestCase
 
         $this->actingAs($user)->get('/admin/tracks')->assertOk();
         $this->actingAs($user)->get('/panitia/battles')->assertOk();
-        $this->actingAs($user)->get('/')->assertOk();
+        $this->actingAs($user)->get('/maps')->assertOk();
         $this->actingAs($user)->get('/admin/users')->assertForbidden();
     }
 
@@ -51,7 +51,7 @@ class RoleAccessTest extends TestCase
 
         $this->actingAs($admin)->get('/admin/users')->assertOk();
         $this->actingAs($admin)->get('/admin/users/create')->assertOk()->assertDontSee('name="role"', false);
-        $this->actingAs($admin)->get('/')->assertOk();
+        $this->actingAs($admin)->get('/maps')->assertOk();
         $this->actingAs($admin)->get('/admin/tracks')->assertForbidden();
         $this->actingAs($admin)->get('/panitia/battles')->assertForbidden();
 
@@ -91,9 +91,32 @@ class RoleAccessTest extends TestCase
     {
         $anggota = $this->makeUser('anggota', 'anggota1');
 
-        $this->actingAs($anggota)->get('/')->assertOk();
+        $this->actingAs($anggota)->get('/maps')->assertOk();
         $this->actingAs($anggota)->get('/admin/tracks')->assertForbidden();
         $this->actingAs($anggota)->get('/admin/users')->assertForbidden();
         $this->actingAs($anggota)->get('/panitia/battles')->assertForbidden();
+
+        // Root / renders login page for guest, and /login is not a route
+        $this->app['auth']->logout();
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('MS Robotics')
+            ->assertSee('Robot Simulator')
+            ->assertSee('Masuk dengan ID Angkatan Robotika')
+            ->assertSee('>ID Angkatan</label>', false)
+            ->assertDontSee('Contoh:')
+            ->assertSee('Bermain Sebagai Tamu')
+            ->assertDontSee('Akun Default');
+        $this->get('/login')->assertNotFound();
+
+        // Guest sees warning popup on /maps; logged-in anggota does not
+        $this->get('/maps')
+            ->assertOk()
+            ->assertSee('guestWarningModal')
+            ->assertSee('Jika bermain sebagai tamu akan ada potensi plan hilang!, hubungi admin untuk menjadi anggota');
+
+        $this->actingAs($anggota)->get('/maps')
+            ->assertOk()
+            ->assertDontSee('guestWarningModal');
     }
 }

@@ -24,7 +24,7 @@ class DatabaseSeeder extends Seeder
                 'is_active' => true,
             ]
         );
-        
+
         // Built-in competition & practice tracks
         $halfPi = M_PI / 2;
         $tracks = [
@@ -141,11 +141,7 @@ class DatabaseSeeder extends Seeder
                 'sdf_max_mm' => 35,
                 'sort_order' => 6,
                 'config_json' => [
-                    'start' => ['x' => 289.5, 'y' => 300, 'heading' => 0],
-                    'starts' => [
-                        ['id' => 'red', 'label' => 'Merah', 'color' => '#e11d48', 'start' => ['x' => 289.5, 'y' => 300, 'heading' => 0]],
-                        ['id' => 'blue', 'label' => 'Biru', 'color' => '#3b5bdb', 'start' => ['x' => 5710.5, 'y' => 300, 'heading' => M_PI]],
-                    ],
+
                 ],
             ],
             [

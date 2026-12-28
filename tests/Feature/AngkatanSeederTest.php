@@ -56,11 +56,11 @@ class AngkatanSeederTest extends TestCase
         $this->assertNull($u18019->nis);
         $this->assertSame('0112719628', $u18019->nisn);
 
-        // Login with username (id_angkatan) + ddmmyyyy password works even when email is null
-        $this->post('/login', [
+        // Login at / with username (id_angkatan) + ddmmyyyy password works even when email is null
+        $this->post('/', [
             'login' => '18001',
             'password' => '05052010',
-        ])->assertRedirect('/');
+        ])->assertRedirect('/maps');
         $this->assertAuthenticatedAs($u18001);
     }
 

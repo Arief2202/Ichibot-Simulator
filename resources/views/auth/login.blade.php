@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Login · Ichibot Simulator</title>
+  <title>Login · MS Robotics — Robot Simulator</title>
   <link href="{{ asset('vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
   <link href="{{ asset('vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet">
   <link href="{{ asset('simulator/css/simulator.css') }}" rel="stylesheet">
@@ -15,9 +15,14 @@
         <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-danger bg-opacity-10 border border-danger border-opacity-25 mb-2" style="width: 52px; height: 52px;">
           <i class="bi bi-cpu-fill text-danger fs-4"></i>
         </div>
-        <h5 class="fw-bold mb-1">Ichibot Simulator</h5>
-        <p class="text-secondary small mb-0">Masuk dengan akun Superadmin, Panitia, Admin, atau Anggota</p>
+        <h5 class="fw-bold mb-0 text-center">MS Robotics</h5>
+        <div class="fw-semibold text-light-emphasis mb-2 text-center">Robot Simulator</div>
+        <p class="text-secondary small mb-0 text-center">Masuk dengan ID Angkatan Robotika</p>
       </div>
+
+      @if (session('success'))
+        <div class="alert alert-success py-2 small">{{ session('success') }}</div>
+      @endif
 
       @if (session('error'))
         <div class="alert alert-danger py-2 small">{{ session('error') }}</div>
@@ -32,9 +37,9 @@
       <form method="POST" action="{{ route('login.submit') }}">
         @csrf
         <div class="mb-3">
-          <label for="login" class="form-label small text-secondary">Username atau Email</label>
+          <label for="login" class="form-label small text-secondary">ID Angkatan</label>
           <input id="login" name="login" type="text" value="{{ old('login') }}" required autofocus
-            class="form-control bg-dark text-light border-secondary" placeholder="admin / peserta1">
+            class="form-control bg-dark text-light border-secondary">
         </div>
 
         <div class="mb-3">
@@ -53,22 +58,19 @@
         </button>
       </form>
 
-      <div class="text-center mt-3">
-        <a href="{{ route('simulator.maps') }}" class="small text-secondary text-decoration-none">
-          <i class="bi bi-arrow-left me-1"></i>Kembali ke Pilih Lintasan
-        </a>
-      </div>
+      <hr class="border-secondary-subtle my-4">
 
-      @if (config('app.debug'))
-        <div class="mt-4 pt-3 border-top border-secondary-subtle small text-secondary" style="font-size: 0.74rem;">
-          <div class="fw-semibold text-light mb-1">Akun Default (Local):</div>
-          <div class="font-mono">Superadmin : superadmin / superadmin123</div>
-          <div class="font-mono">Panitia    : panitia / panitia123</div>
-          <div class="font-mono">Admin      : admin / admin123</div>
-          <div class="font-mono">Anggota    : peserta1 / peserta123</div>
-          <div class="font-mono">Anggota    : peserta2 / peserta123</div>
+      <div class="text-center">
+        <p class="small text-secondary mb-2">
+          Tidak punya akun atau belum terdaftar sebagai anggota?
+        </p>
+        <a href="{{ route('simulator.maps') }}" class="btn btn-outline-light w-100 fw-semibold">
+          <i class="bi bi-controller me-1"></i>Bermain Sebagai Tamu
+        </a>
+        <div class="text-warning-emphasis mt-2" style="font-size: 0.72rem; line-height: 1.4;">
+          <i class="bi bi-exclamation-triangle me-1"></i>Jika bermain sebagai tamu akan ada potensi plan hilang!, hubungi admin untuk menjadi anggota
         </div>
-      @endif
+      </div>
     </div>
   </div>
 </body>

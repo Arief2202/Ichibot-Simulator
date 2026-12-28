@@ -635,6 +635,7 @@
 
   <script src="{{ asset('vendor/jquery/jquery.min.js') }}"></script>
   <script src="{{ asset('vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+  @include('partials.guest-warning-modal')
   <script src="{{ asset('vendor/datatables/dataTables.min.js') }}"></script>
   <script src="{{ asset('vendor/datatables/dataTables.bootstrap5.min.js') }}"></script>
   <script src="{{ asset('vendor/datatables/dt-id.js') }}"></script>

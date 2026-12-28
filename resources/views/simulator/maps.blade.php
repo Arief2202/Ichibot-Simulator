@@ -165,6 +165,7 @@
   </div>
 
   <script src="{{ asset('vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+  @include('partials.guest-warning-modal')
   <script>
     // Otomatis putar preview thumbnail lintasan vertikal (tinggi > lebar) menjadi horizontal 90° CW
     document.querySelectorAll('img[data-auto-horizontal="1"]').forEach((img) => {

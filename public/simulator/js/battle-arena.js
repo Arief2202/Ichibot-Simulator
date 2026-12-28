@@ -396,7 +396,7 @@ export async function bootBattleArena({
         ws.send(JSON.stringify({
           type: "event",
           event: "battle_closed",
-          redirectUrl: "/",
+          redirectUrl: "/maps",
           message: "Battle telah ditutup oleh Panitia.",
         }));
       } catch {}

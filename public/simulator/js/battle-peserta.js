@@ -279,7 +279,7 @@ export async function bootBattlePeserta(config) {
         syncBattleUi();
       } else if (msg.type === "event") {
         if (msg.event === "battle_closed") {
-          window.location.href = msg.redirectUrl || "/";
+          window.location.href = msg.redirectUrl || "/maps";
           return;
         }
         if (msg.event === "shortcut" && (!msg.targetSlot || msg.targetSlot === mySlotId)) {
@@ -293,7 +293,7 @@ export async function bootBattlePeserta(config) {
         }
       } else if (msg.type === "state") {
         if (msg.raceStatus === "finished" || msg.raceStatus === "cancelled") {
-          window.location.href = "/";
+          window.location.href = "/maps";
           return;
         }
         const wasPanitiaOnline = panitiaOnline;
