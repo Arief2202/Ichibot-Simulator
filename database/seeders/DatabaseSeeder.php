@@ -11,15 +11,15 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // Default accounts for Admin, Panitia, and 2 Demo Peserta (for Battle Red vs Blue)
+        // Default accounts for Superadmin, Panitia, Admin, and 2 Demo Anggota (for Battle Red vs Blue)
         User::updateOrCreate(
-            ['email' => 'admin@ichibot.local'],
+            ['email' => 'superadmin@ichibot.local'],
             [
-                'name' => 'Admin Ichibot',
-                'username' => 'admin',
-                'password' => Hash::make('admin123'),
-                'role' => 'admin',
-                'team_name' => 'Panitia Pusat',
+                'name' => 'Superadmin Ichibot',
+                'username' => 'superadmin',
+                'password' => Hash::make('superadmin123'),
+                'role' => 'superadmin',
+                'team_name' => 'Pusat',
                 'is_active' => true,
             ]
         );
@@ -37,12 +37,24 @@ class DatabaseSeeder extends Seeder
         );
 
         User::updateOrCreate(
+            ['email' => 'admin@ichibot.local'],
+            [
+                'name' => 'Admin Users',
+                'username' => 'admin',
+                'password' => Hash::make('admin123'),
+                'role' => 'admin',
+                'team_name' => 'Administrasi',
+                'is_active' => true,
+            ]
+        );
+
+        User::updateOrCreate(
             ['email' => 'peserta1@ichibot.local'],
             [
-                'name' => 'Peserta Merah (Demo)',
+                'name' => 'Anggota Merah (Demo)',
                 'username' => 'peserta1',
                 'password' => Hash::make('peserta123'),
-                'role' => 'peserta',
+                'role' => 'anggota',
                 'team_name' => 'Tim Merah A',
                 'is_active' => true,
             ]
@@ -51,10 +63,10 @@ class DatabaseSeeder extends Seeder
         User::updateOrCreate(
             ['email' => 'peserta2@ichibot.local'],
             [
-                'name' => 'Peserta Biru (Demo)',
+                'name' => 'Anggota Biru (Demo)',
                 'username' => 'peserta2',
                 'password' => Hash::make('peserta123'),
-                'role' => 'peserta',
+                'role' => 'anggota',
                 'team_name' => 'Tim Biru B',
                 'is_active' => true,
             ]

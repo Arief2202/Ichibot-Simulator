@@ -45,27 +45,41 @@
         <div class="col-md-6">
           <label class="form-label small text-secondary">Username *</label>
           <input type="text" name="username" value="{{ old('username', $user->username) }}" required
-            class="form-control form-control-sm bg-dark text-light border-secondary font-mono" placeholder="peserta3">
+            class="form-control form-control-sm bg-dark text-light border-secondary font-mono" placeholder="anggota1">
         </div>
         <div class="col-md-6">
           <label class="form-label small text-secondary">Email *</label>
           <input type="email" name="email" value="{{ old('email', $user->email) }}" required
-            class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="peserta3@ichibot.local">
+            class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="anggota1@ichibot.local">
         </div>
 
-        <div class="col-md-6">
-          <label class="form-label small text-secondary">Role *</label>
-          <select name="role" class="form-select form-select-sm bg-dark text-light border-secondary"
-            {{ $isEdit && auth()->id() === $user->id ? 'disabled' : '' }}>
-            <option value="peserta" {{ old('role', $user->role) === 'peserta' ? 'selected' : '' }}>Peserta</option>
-            <option value="panitia" {{ old('role', $user->role) === 'panitia' ? 'selected' : '' }}>Panitia</option>
-            <option value="admin" {{ old('role', $user->role) === 'admin' ? 'selected' : '' }}>Admin</option>
-          </select>
-          @if ($isEdit && auth()->id() === $user->id)
-            <input type="hidden" name="role" value="admin">
-          @endif
-        </div>
-        <div class="col-md-6 d-flex align-items-end">
+        @if ($canSelectRole ?? auth()->user()->isSuperadmin())
+          @php
+            $roleLabels = [
+              'superadmin' => 'Superadmin',
+              'panitia' => 'Panitia',
+              'admin' => 'Admin',
+              'anggota' => 'Anggota',
+            ];
+            $roleOptions = $assignableRoles ?? array_keys($roleLabels);
+            $selectedRole = old('role', $user->role);
+          @endphp
+          <div class="col-md-6">
+            <label class="form-label small text-secondary">Role *</label>
+            <select name="role" class="form-select form-select-sm bg-dark text-light border-secondary"
+              {{ $isEdit && auth()->id() === $user->id ? 'disabled' : '' }}>
+              @foreach ($roleOptions as $rKey)
+                <option value="{{ $rKey }}" {{ $selectedRole === $rKey ? 'selected' : '' }}>
+                  {{ $roleLabels[$rKey] ?? ucfirst($rKey) }}
+                </option>
+              @endforeach
+            </select>
+            @if ($isEdit && auth()->id() === $user->id)
+              <input type="hidden" name="role" value="{{ $user->role }}">
+            @endif
+          </div>
+        @endif
+        <div class="{{ ($canSelectRole ?? auth()->user()->isSuperadmin()) ? 'col-md-6' : 'col-12' }} d-flex align-items-end">
           <div class="form-check form-switch mb-1">
             <input class="form-check-input" type="checkbox" role="switch" id="isActive" name="is_active" value="1"
               {{ old('is_active', $user->is_active ?? true) ? 'checked' : '' }}

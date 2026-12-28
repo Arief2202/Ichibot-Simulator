@@ -28,10 +28,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/api/battles/{code}/live', [BattleController::class, 'liveState'])->name('api.battles.live');
 });
 
-// Panitia & Admin Battle Control Center
+// Panitia & Superadmin Battle Control Center
 Route::prefix('panitia')
     ->name('panitia.')
-    ->middleware(['auth', 'role:admin,panitia'])
+    ->middleware(['auth', 'role:superadmin,panitia'])
     ->group(function () {
         Route::get('/battles', [BattleController::class, 'index'])->name('battles.index');
         Route::post('/battles', [BattleController::class, 'store'])->name('battles.store');
@@ -49,27 +49,33 @@ Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-// Admin Panel (Admin only)
+// Panel Management (Superadmin, Panitia, Admin)
 Route::prefix('admin')
     ->name('admin.')
-    ->middleware(['auth', 'role:admin'])
+    ->middleware(['auth', 'role:superadmin,panitia,admin'])
     ->group(function () {
-        Route::redirect('/', '/admin/tracks');
+        Route::get('/', function (\Illuminate\Http\Request $request) {
+            return redirect()->route($request->user()->defaultHomeRoute());
+        });
 
-        // CRUD Lintasan + Toggle Show/Hidden
-        Route::get('/tracks', [AdminTrackController::class, 'index'])->name('tracks.index');
-        Route::get('/tracks/create', [AdminTrackController::class, 'create'])->name('tracks.create');
-        Route::post('/tracks', [AdminTrackController::class, 'store'])->name('tracks.store');
-        Route::get('/tracks/{track}/edit', [AdminTrackController::class, 'edit'])->name('tracks.edit');
-        Route::put('/tracks/{track}', [AdminTrackController::class, 'update'])->name('tracks.update');
-        Route::patch('/tracks/{track}/toggle', [AdminTrackController::class, 'toggle'])->name('tracks.toggle');
-        Route::delete('/tracks/{track}', [AdminTrackController::class, 'destroy'])->name('tracks.destroy');
+        // CRUD Lintasan + Toggle Show/Hidden (Superadmin & Panitia)
+        Route::middleware('role:superadmin,panitia')->group(function () {
+            Route::get('/tracks', [AdminTrackController::class, 'index'])->name('tracks.index');
+            Route::get('/tracks/create', [AdminTrackController::class, 'create'])->name('tracks.create');
+            Route::post('/tracks', [AdminTrackController::class, 'store'])->name('tracks.store');
+            Route::get('/tracks/{track}/edit', [AdminTrackController::class, 'edit'])->name('tracks.edit');
+            Route::put('/tracks/{track}', [AdminTrackController::class, 'update'])->name('tracks.update');
+            Route::patch('/tracks/{track}/toggle', [AdminTrackController::class, 'toggle'])->name('tracks.toggle');
+            Route::delete('/tracks/{track}', [AdminTrackController::class, 'destroy'])->name('tracks.destroy');
+        });
 
-        // CRUD Users
-        Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
-        Route::get('/users/create', [AdminUserController::class, 'create'])->name('users.create');
-        Route::post('/users', [AdminUserController::class, 'store'])->name('users.store');
-        Route::get('/users/{user}/edit', [AdminUserController::class, 'edit'])->name('users.edit');
-        Route::put('/users/{user}', [AdminUserController::class, 'update'])->name('users.update');
-        Route::delete('/users/{user}', [AdminUserController::class, 'destroy'])->name('users.destroy');
+        // CRUD Users (Superadmin & Admin)
+        Route::middleware('role:superadmin,admin')->group(function () {
+            Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
+            Route::get('/users/create', [AdminUserController::class, 'create'])->name('users.create');
+            Route::post('/users', [AdminUserController::class, 'store'])->name('users.store');
+            Route::get('/users/{user}/edit', [AdminUserController::class, 'edit'])->name('users.edit');
+            Route::put('/users/{user}', [AdminUserController::class, 'update'])->name('users.update');
+            Route::delete('/users/{user}', [AdminUserController::class, 'destroy'])->name('users.destroy');
+        });
     });

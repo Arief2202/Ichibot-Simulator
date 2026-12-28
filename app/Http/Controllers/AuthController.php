@@ -14,7 +14,7 @@ class AuthController extends Controller
     public function showLogin(): View|RedirectResponse
     {
         if (Auth::check()) {
-            return redirect()->route(Auth::user()->isAdmin() ? 'admin.tracks.index' : 'simulator.maps');
+            return redirect()->route(Auth::user()->defaultHomeRoute());
         }
 
         return view('auth.login');
@@ -51,9 +51,7 @@ class AuthController extends Controller
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 
-        $defaultTarget = $user->isAdmin()
-            ? route('admin.tracks.index')
-            : route('simulator.maps');
+        $defaultTarget = route($user->defaultHomeRoute());
 
         return redirect()->intended($defaultTarget);
     }

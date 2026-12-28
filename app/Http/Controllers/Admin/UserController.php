@@ -27,43 +27,53 @@ class UserController extends Controller
                         ->orWhere('team_name', 'like', "%{$q}%");
                 });
             })
-            ->when(in_array($role, ['admin', 'panitia', 'peserta'], true), fn ($query) => $query->where('role', $role))
-            ->orderByRaw("FIELD(role, 'admin', 'panitia', 'peserta')")
+            ->when(in_array($role, User::ROLES, true), fn ($query) => $query->where('role', $role))
+            ->orderByRaw("CASE role WHEN 'superadmin' THEN 1 WHEN 'panitia' THEN 2 WHEN 'admin' THEN 3 WHEN 'anggota' THEN 4 ELSE 5 END")
             ->orderBy('name')
             ->get();
 
         return view('admin.users.index', compact('users', 'q', 'role'));
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
         $user = new User([
-            'role' => 'peserta',
+            'role' => 'anggota',
             'is_active' => true,
         ]);
 
         return view('admin.users.form', [
             'user' => $user,
             'isEdit' => false,
+            'canSelectRole' => $request->user()->isSuperadmin(),
+            'assignableRoles' => $this->assignableRolesFor($request->user()),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
+        $actor = $request->user();
+        $isSuperadmin = $actor->isSuperadmin();
+
+        $rules = [
             'name' => ['required', 'string', 'max:120'],
             'username' => ['required', 'string', 'max:64', 'regex:/^[a-zA-Z0-9_.-]+$/', Rule::unique('users', 'username')],
             'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')],
-            'role' => ['required', Rule::in(['admin', 'panitia', 'peserta'])],
             'team_name' => ['nullable', 'string', 'max:100'],
             'password' => ['required', 'string', 'min:6', 'confirmed'],
-        ]);
+        ];
+
+        if ($isSuperadmin) {
+            $rules['role'] = ['required', Rule::in(User::ROLES)];
+        }
+
+        $validated = $request->validate($rules);
 
         $user = User::create([
             'name' => $validated['name'],
             'username' => strtolower($validated['username']),
             'email' => strtolower($validated['email']),
-            'role' => $validated['role'],
+            'role' => $isSuperadmin ? $validated['role'] : 'anggota',
             'team_name' => $validated['team_name'] ?? null,
             'is_active' => $request->boolean('is_active'),
             'password' => Hash::make($validated['password']),
@@ -74,28 +84,43 @@ class UserController extends Controller
             ->with('success', "User \"{$user->name}\" berhasil ditambahkan.");
     }
 
-    public function edit(User $user): View
+    public function edit(Request $request, User $user): View
     {
+        $actor = $request->user();
+        $this->ensureCanManageTarget($actor, $user);
+
         return view('admin.users.form', [
             'user' => $user,
             'isEdit' => true,
+            'canSelectRole' => $actor->isSuperadmin(),
+            'assignableRoles' => $this->assignableRolesFor($actor),
         ]);
     }
 
     public function update(Request $request, User $user): RedirectResponse
     {
-        $validated = $request->validate([
+        $actor = $request->user();
+        $this->ensureCanManageTarget($actor, $user);
+
+        $isSuperadmin = $actor->isSuperadmin();
+        $isSelf = $actor->id === $user->id;
+
+        $rules = [
             'name' => ['required', 'string', 'max:120'],
             'username' => ['required', 'string', 'max:64', 'regex:/^[a-zA-Z0-9_.-]+$/', Rule::unique('users', 'username')->ignore($user->id)],
             'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)],
-            'role' => ['required', Rule::in(['admin', 'panitia', 'peserta'])],
             'team_name' => ['nullable', 'string', 'max:100'],
             'password' => ['nullable', 'string', 'min:6', 'confirmed'],
-        ]);
+        ];
 
-        // Prevent self-demotion or self-deactivation
-        $isSelf = $request->user()->id === $user->id;
-        $role = $isSelf ? 'admin' : $validated['role'];
+        if ($isSuperadmin && ! $isSelf) {
+            $rules['role'] = ['required', Rule::in(User::ROLES)];
+        }
+
+        $validated = $request->validate($rules);
+
+        // Hanya Superadmin yang dapat mengubah role; Admin selalu mengelola Anggota saja
+        $role = ($isSuperadmin && ! $isSelf) ? $validated['role'] : $user->role;
         $isActive = $isSelf ? true : $request->boolean('is_active');
 
         $payload = [
@@ -120,8 +145,11 @@ class UserController extends Controller
 
     public function destroy(Request $request, User $user): RedirectResponse
     {
-        if ($request->user()->id === $user->id) {
-            return back()->with('error', 'Anda tidak dapat menghapus akun admin yang sedang digunakan.');
+        $actor = $request->user();
+        $this->ensureCanManageTarget($actor, $user);
+
+        if ($actor->id === $user->id) {
+            return back()->with('error', 'Anda tidak dapat menghapus akun yang sedang digunakan.');
         }
 
         $name = $user->name;
@@ -130,5 +158,19 @@ class UserController extends Controller
         return redirect()
             ->route('admin.users.index')
             ->with('success', "User \"{$name}\" berhasil dihapus.");
+    }
+
+    private function assignableRolesFor(User $actor): array
+    {
+        return $actor->isSuperadmin()
+            ? User::ROLES
+            : ['anggota'];
+    }
+
+    private function ensureCanManageTarget(User $actor, User $target): void
+    {
+        if (! $actor->isSuperadmin() && ! $target->isAnggota()) {
+            abort(403, 'Admin hanya dapat mengelola akun Anggota.');
+        }
     }
 }

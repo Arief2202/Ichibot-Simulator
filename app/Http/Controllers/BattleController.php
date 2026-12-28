@@ -25,7 +25,7 @@ class BattleController extends Controller
         $tracks = Track::visible()->get();
         $peserta = User::query()
             ->where('is_active', true)
-            ->orderByRaw("FIELD(role, 'peserta', 'panitia', 'admin')")
+            ->orderByRaw("CASE role WHEN 'anggota' THEN 1 WHEN 'admin' THEN 2 WHEN 'panitia' THEN 3 WHEN 'superadmin' THEN 4 ELSE 5 END")
             ->orderBy('name')
             ->get(['id', 'name', 'username', 'team_name', 'role']);
 
@@ -93,7 +93,7 @@ class BattleController extends Controller
 
         $peserta = User::query()
             ->where('is_active', true)
-            ->orderByRaw("FIELD(role, 'peserta', 'panitia', 'admin')")
+            ->orderByRaw("CASE role WHEN 'anggota' THEN 1 WHEN 'admin' THEN 2 WHEN 'panitia' THEN 3 WHEN 'superadmin' THEN 4 ELSE 5 END")
             ->orderBy('name')
             ->get(['id', 'name', 'username', 'team_name', 'role']);
 
@@ -285,7 +285,7 @@ class BattleController extends Controller
         // Jika battle sudah ditutup/selesai/dibatalkan: hanya Panitia/Admin yang boleh mengakses;
         // peserta langsung di-redirect ke halaman Pilih Lintasan!
         if (! in_array($battle->status, ['waiting', 'active'], true)) {
-            if ($user->isPanitia()) {
+            if ($user->canManageBattles()) {
                 return redirect()->route('panitia.battles.arena', $battle->code);
             }
 
@@ -296,7 +296,7 @@ class BattleController extends Controller
         $mySlot = $battle->slotForUser($user->id);
 
         if (! $mySlot) {
-            if ($user->isPanitia()) {
+            if ($user->canManageBattles()) {
                 return redirect()->route('panitia.battles.arena', $battle->code);
             }
 

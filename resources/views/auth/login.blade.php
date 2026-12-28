@@ -16,7 +16,7 @@
           <i class="bi bi-cpu-fill text-danger fs-4"></i>
         </div>
         <h5 class="fw-bold mb-1">Ichibot Simulator</h5>
-        <p class="text-secondary small mb-0">Masuk dengan akun Admin, Panitia, atau Peserta</p>
+        <p class="text-secondary small mb-0">Masuk dengan akun Superadmin, Panitia, Admin, atau Anggota</p>
       </div>
 
       @if (session('error'))
@@ -62,10 +62,11 @@
       @if (config('app.debug'))
         <div class="mt-4 pt-3 border-top border-secondary-subtle small text-secondary" style="font-size: 0.74rem;">
           <div class="fw-semibold text-light mb-1">Akun Default (Local):</div>
-          <div class="font-mono">Admin   : admin / admin123</div>
-          <div class="font-mono">Panitia : panitia / panitia123</div>
-          <div class="font-mono">Peserta : peserta1 / peserta123</div>
-          <div class="font-mono">Peserta : peserta2 / peserta123</div>
+          <div class="font-mono">Superadmin : superadmin / superadmin123</div>
+          <div class="font-mono">Panitia    : panitia / panitia123</div>
+          <div class="font-mono">Admin      : admin / admin123</div>
+          <div class="font-mono">Anggota    : peserta1 / peserta123</div>
+          <div class="font-mono">Anggota    : peserta2 / peserta123</div>
         </div>
       @endif
     </div>

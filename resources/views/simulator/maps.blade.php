@@ -23,15 +23,21 @@
         @auth
           <span class="small text-secondary d-none d-sm-inline">
             <i class="bi bi-person-circle me-1"></i>{{ auth()->user()->name }}
+            <span class="badge {{ auth()->user()->roleBadgeClass() }} ms-1 text-uppercase">{{ auth()->user()->roleLabel() }}</span>
           </span>
-          @if (auth()->user()->isPanitia())
+          @if (auth()->user()->canManageBattles())
             <a href="{{ route('panitia.battles.index') }}" class="btn btn-sm btn-outline-warning fw-semibold">
               <i class="bi bi-trophy-fill me-1"></i>Battle Panitia
             </a>
           @endif
-          @if (auth()->user()->isAdmin())
+          @if (auth()->user()->canManageTracks())
             <a href="{{ route('admin.tracks.index') }}" class="btn btn-sm btn-outline-danger fw-semibold">
-              <i class="bi bi-sliders me-1"></i>Panel Admin
+              <i class="bi bi-map me-1"></i>Kelola Lintasan
+            </a>
+          @endif
+          @if (auth()->user()->canManageUsers())
+            <a href="{{ route('admin.users.index') }}" class="btn btn-sm btn-outline-primary fw-semibold">
+              <i class="bi bi-people me-1"></i>Kelola Users
             </a>
           @endif
           <form method="POST" action="{{ route('logout') }}" class="m-0">

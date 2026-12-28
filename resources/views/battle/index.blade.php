@@ -19,14 +19,19 @@
       <div class="d-flex align-items-center gap-2">
         <span class="small text-secondary d-none d-md-inline">
           <i class="bi bi-person-badge me-1"></i>{{ auth()->user()->name }}
-          <span class="badge {{ auth()->user()->isAdmin() ? 'text-bg-danger' : 'text-bg-warning text-dark' }} ms-1 text-uppercase">{{ auth()->user()->role }}</span>
+          <span class="badge {{ auth()->user()->roleBadgeClass() }} ms-1 text-uppercase">{{ auth()->user()->roleLabel() }}</span>
         </span>
         <a href="{{ route('simulator.maps') }}" class="btn btn-sm btn-outline-light">
           <i class="bi bi-map me-1"></i>Maps
         </a>
-        @if (auth()->user()->isAdmin())
+        @if (auth()->user()->canManageTracks())
           <a href="{{ route('admin.tracks.index') }}" class="btn btn-sm btn-outline-danger">
-            <i class="bi bi-sliders me-1"></i>Panel Admin
+            <i class="bi bi-sliders me-1"></i>Lintasan
+          </a>
+        @endif
+        @if (auth()->user()->canManageUsers())
+          <a href="{{ route('admin.users.index') }}" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-people me-1"></i>Users
           </a>
         @endif
         <form method="POST" action="{{ route('logout') }}" class="m-0">

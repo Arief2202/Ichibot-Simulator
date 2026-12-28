@@ -6,10 +6,16 @@
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <div>
       <h4 class="fw-bold mb-0"><i class="bi bi-people-fill text-danger me-2"></i>Kelola Users</h4>
-      <div class="small text-secondary">Kelola akun Admin, Panitia, dan Peserta untuk simulator & battle.</div>
+      <div class="small text-secondary">
+        @if (auth()->user()->isSuperadmin())
+          Kelola akun Superadmin, Panitia, Admin, dan Anggota untuk simulator &amp; battle.
+        @else
+          Tambah dan kelola akun Anggota untuk simulator &amp; battle.
+        @endif
+      </div>
     </div>
     <a href="{{ route('admin.users.create') }}" class="btn btn-danger btn-sm fw-semibold">
-      <i class="bi bi-person-plus-fill me-1"></i>Tambah User
+      <i class="bi bi-person-plus-fill me-1"></i>{{ auth()->user()->isSuperadmin() ? 'Tambah User' : 'Tambah Anggota' }}
     </a>
   </div>
 
@@ -21,9 +27,10 @@
     <div class="col-sm-4 col-md-3">
       <select name="role" class="form-select form-select-sm bg-dark text-light border-secondary">
         <option value="">Semua Role</option>
-        <option value="admin" {{ $role === 'admin' ? 'selected' : '' }}>Admin</option>
+        <option value="superadmin" {{ $role === 'superadmin' ? 'selected' : '' }}>Superadmin</option>
         <option value="panitia" {{ $role === 'panitia' ? 'selected' : '' }}>Panitia</option>
-        <option value="peserta" {{ $role === 'peserta' ? 'selected' : '' }}>Peserta</option>
+        <option value="admin" {{ $role === 'admin' ? 'selected' : '' }}>Admin</option>
+        <option value="anggota" {{ $role === 'anggota' ? 'selected' : '' }}>Anggota</option>
       </select>
     </div>
     <div class="col-sm-2 d-flex gap-1">
@@ -51,11 +58,7 @@
           <tbody>
             @foreach ($users as $u)
               @php
-                $roleBadge = match ($u->role) {
-                  'admin' => 'text-bg-danger',
-                  'panitia' => 'text-bg-warning text-dark',
-                  default => 'text-bg-info text-dark',
-                };
+                $canEditTarget = auth()->user()->isSuperadmin() || $u->isAnggota();
               @endphp
               <tr class="{{ $u->is_active ? '' : 'opacity-50' }}">
                 <td>
@@ -69,7 +72,7 @@
                   <div class="text-secondary">{{ $u->email }}</div>
                 </td>
                 <td>
-                  <span class="badge {{ $roleBadge }} text-uppercase">{{ $u->role }}</span>
+                  <span class="badge {{ $u->roleBadgeClass() }} text-uppercase">{{ $u->roleLabel() }}</span>
                 </td>
                 <td class="small">
                   @if ($u->simulator_state_count > 0)
@@ -84,18 +87,22 @@
                   </span>
                 </td>
                 <td class="text-end text-nowrap">
-                  <a href="{{ route('admin.users.edit', $u) }}" class="btn btn-xs btn-outline-light">
-                    <i class="bi bi-pencil me-1"></i>Edit
-                  </a>
-                  @if (auth()->id() !== $u->id)
-                    <form method="POST" action="{{ route('admin.users.destroy', $u) }}" class="d-inline"
-                      onsubmit="return confirm('Hapus user {{ addslashes($u->name) }}?');">
-                      @csrf
-                      @method('DELETE')
-                      <button type="submit" class="btn btn-xs btn-outline-danger">
-                        <i class="bi bi-trash"></i>
-                      </button>
-                    </form>
+                  @if ($canEditTarget)
+                    <a href="{{ route('admin.users.edit', $u) }}" class="btn btn-xs btn-outline-light">
+                      <i class="bi bi-pencil me-1"></i>Edit
+                    </a>
+                    @if (auth()->id() !== $u->id)
+                      <form method="POST" action="{{ route('admin.users.destroy', $u) }}" class="d-inline"
+                        onsubmit="return confirm('Hapus user {{ addslashes($u->name) }}?');">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-xs btn-outline-danger">
+                          <i class="bi bi-trash"></i>
+                        </button>
+                      </form>
+                    @endif
+                  @else
+                    <span class="badge text-bg-dark border border-secondary text-secondary">Terlindungi</span>
                   @endif
                 </td>
               </tr>
