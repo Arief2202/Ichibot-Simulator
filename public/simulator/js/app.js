@@ -17,6 +17,9 @@ import {
   DEFAULT_TRACK_PLAN_MAP,
   createDefaultState,
   parseSavedState,
+  getPlanCpPoses,
+  setPlanCpPose,
+  clearPlanCpPoses,
 } from "./engine/physics.js";
 import { renderArena } from "./engine/renderer.js";
 import { LcdPanelController } from "./ui/lcd-panel.js";
@@ -51,7 +54,7 @@ function clampZoom(z) {
 function getSelectedCpPose(state) {
   const cp = state.plans[state.activePlan]?.settings.selectedCp ?? 0;
   if (cp <= 0) return null;
-  return state.cpPoses?.[state.trackId]?.[cp] ?? null;
+  return getPlanCpPoses(state, state.trackId, state.activePlan)?.[cp] ?? null;
 }
 
 export async function bootSimulator(config = {}) {
@@ -388,9 +391,18 @@ export async function bootSimulator(config = {}) {
     setActivePlan: (idx) => {
       state.activePlan = idx;
       persistState();
+      renderFreeMoveCpButtons();
       rebuildRunner();
       syncTopBar();
       if (activeView === "table") planEditor.render();
+    },
+    onResetPlan: (planIdx) => {
+      state.cpPoses = clearPlanCpPoses(state, planIdx);
+      persistState();
+      renderFreeMoveCpButtons();
+      if (planIdx === state.activePlan && !runner?.running && !freeMove) {
+        rebuildRunner();
+      }
     },
     controlName: () => (state.settings.runControl === 1 ? "PID" : "LQR"),
     sensorBits: () => runner?.fw?.sensorBits ?? 0,
@@ -585,7 +597,8 @@ export async function bootSimulator(config = {}) {
     if (wasFreeMove && !freeMove && restorePose) {
       rebuildRunner();
       const cp = state.plans[state.activePlan]?.settings.selectedCp ?? 0;
-      showToast(cp > 0 ? `Free Move disimpan. Robot kembali ke CP${cp}.` : "Free Move disimpan. Robot kembali ke posisi Start.");
+      const hasCpPose = cp > 0 && !!getSelectedCpPose(state);
+      showToast(hasCpPose ? `Free Move disimpan. Robot kembali ke CP${cp}.` : "Free Move disimpan. Robot kembali ke posisi Start.");
     }
   }
 
@@ -601,7 +614,7 @@ export async function bootSimulator(config = {}) {
   }
 
   function renderFreeMoveCpButtons() {
-    const cpPoses = state.cpPoses?.[state.trackId] || [];
+    const cpPoses = getPlanCpPoses(state, state.trackId, state.activePlan);
     const saveHtml = Array.from({ length: MAX_NUM_CP - 1 }, (_, idx) => {
       const cp = idx + 1;
       const saved = !!cpPoses[cp];
@@ -973,26 +986,22 @@ export async function bootSimulator(config = {}) {
     const saveCp = e.target.closest("[data-save-cp]");
     if (saveCp && runner && !runner.running) {
       const cp = Number(saveCp.getAttribute("data-save-cp"));
-      const arr = Array.from({ length: MAX_NUM_CP }, (_, i) => state.cpPoses?.[state.trackId]?.[i] ?? null);
-      arr[cp] = runner.pose();
-      state.cpPoses = { ...state.cpPoses, [state.trackId]: arr };
+      state.cpPoses = setPlanCpPose(state, state.trackId, state.activePlan, cp, runner.pose());
       persistState();
       renderFreeMoveCpButtons();
       syncTopBar();
-      showToast(`Posisi robot disimpan sebagai CP${cp}.`);
+      showToast(`Posisi robot disimpan sebagai CP${cp} (Plan ${state.activePlan + 1}).`);
       return;
     }
 
     const delCp = e.target.closest("[data-del-cp]");
     if (delCp) {
       const cp = Number(delCp.getAttribute("data-del-cp"));
-      const arr = Array.from({ length: MAX_NUM_CP }, (_, i) => state.cpPoses?.[state.trackId]?.[i] ?? null);
-      arr[cp] = null;
-      state.cpPoses = { ...state.cpPoses, [state.trackId]: arr };
+      state.cpPoses = setPlanCpPose(state, state.trackId, state.activePlan, cp, null);
       persistState();
       renderFreeMoveCpButtons();
       syncTopBar();
-      showToast(`Posisi CP${cp} dihapus.`);
+      showToast(`Posisi CP${cp} (Plan ${state.activePlan + 1}) dihapus.`);
       return;
     }
 
@@ -1150,6 +1159,7 @@ export async function bootSimulator(config = {}) {
       state = res.state;
       persistState();
       await ensureTrackLoaded();
+      renderFreeMoveCpButtons();
       rebuildRunner();
       if (activeView === "table") planEditor.render();
       showToast(`Backup Excel "${file.name}" berhasil dimuat (${res.importedPlansCount} Plan).`);
@@ -1183,7 +1193,9 @@ export async function bootSimulator(config = {}) {
     const nextPlans = state.plans.slice();
     nextPlans[planIdx] = emptyPlan(planNo);
     state.plans = nextPlans;
+    state.cpPoses = clearPlanCpPoses(state, planIdx);
     persistState();
+    renderFreeMoveCpButtons();
     rebuildRunner();
     if (activeView === "table") planEditor.render();
     showToast(`Plan ${planNo} berhasil di-reset.`);
@@ -1201,6 +1213,7 @@ export async function bootSimulator(config = {}) {
     }
     persistState();
     await ensureTrackLoaded();
+    renderFreeMoveCpButtons();
     rebuildRunner();
     if (activeView === "table") planEditor.render();
     showToast("Reset Factory Setting berhasil dipulihkan.");
@@ -1254,7 +1267,7 @@ export async function bootSimulator(config = {}) {
 
       // Prepare checkpoint markers
       const cpMarkers = [];
-      const poses = state.cpPoses?.[state.trackId] || [];
+      const poses = getPlanCpPoses(state, state.trackId, state.activePlan);
       const activeCp = state.plans[state.activePlan]?.settings.selectedCp ?? 0;
       for (let cp = 1; cp < MAX_NUM_CP; cp++) {
         if (poses[cp]) {

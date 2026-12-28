@@ -11,7 +11,7 @@
 import { fetchActiveTracks, TRACKS } from "./engine/tracks.js";
 import { emptyPlan } from "./engine/firmware.js";
 import { RobotUi } from "./engine/robot-ui.js";
-import { STORAGE_KEY, createDefaultState, parseSavedState } from "./engine/physics.js";
+import { STORAGE_KEY, createDefaultState, parseSavedState, clearPlanCpPoses } from "./engine/physics.js";
 import { renderArena, contrastTextColor } from "./engine/renderer.js";
 import { LcdPanelController } from "./ui/lcd-panel.js";
 import { PlanEditorController, populatePlanEditorModalOptions } from "./ui/plan-editor.js";
@@ -396,6 +396,10 @@ export async function bootBattlePeserta(config) {
       persistState();
       if (activeView === "table") planEditor.render();
     },
+    onResetPlan: (planIdx) => {
+      state.cpPoses = clearPlanCpPoses(state, planIdx);
+      persistState();
+    },
     controlName: () => (state.settings.runControl === 1 ? "PID" : "LQR"),
     sensorBits: () => getMyRemote()?.sensorBits ?? 0,
     battery: () => getMyRemote()?.battery ?? 12,
@@ -709,6 +713,7 @@ export async function bootBattlePeserta(config) {
     const nextPlans = state.plans.slice();
     nextPlans[planIdx] = emptyPlan(planNo);
     state.plans = nextPlans;
+    state.cpPoses = clearPlanCpPoses(state, planIdx);
     persistState();
     if (activeView === "table") planEditor.render();
     showToast(`Plan ${planNo} berhasil di-reset & disinkronkan.`);

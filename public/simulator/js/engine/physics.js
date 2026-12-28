@@ -7,6 +7,7 @@ import {
   SENSOR_LAYOUT,
   INDEX_PER_PLAN,
   MAX_NUM_CP,
+  NUM_PLANS,
   PLAN_NAME_MAX,
   defaultIndex,
   defaultCpAction,
@@ -838,6 +839,125 @@ function clampInt(val, min, max) {
   return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : min;
 }
 
+function normalizeCpPose(pose) {
+  if (!pose || typeof pose !== "object") return null;
+  const x = Number(pose.x);
+  const y = Number(pose.y);
+  const heading = Number(pose.heading);
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(heading)) return null;
+  return { x, y, heading };
+}
+
+function normalizeCpPoseArray(arr) {
+  return Array.from({ length: MAX_NUM_CP }, (_, i) => normalizeCpPose(arr?.[i]));
+}
+
+function hasAnyCpPose(arr) {
+  return Array.isArray(arr) && arr.some((p, i) => i > 0 && p !== null);
+}
+
+/**
+ * Normalisasi peta cpPoses agar sifatnya individual per track & per plan:
+ *   cpPoses[trackId][planIdx] = [null, poseCP1, ..., poseCP9]
+ * Otomatis memigrasikan format lama (cpPoses[trackId] berupa Array global)
+ * ke plan aktif (fallbackPlanIdx) agar data lama tidak hilang.
+ */
+export function normalizeCpPosesMap(rawCpPoses, fallbackPlanIdx = 0) {
+  const out = {};
+  if (!rawCpPoses || typeof rawCpPoses !== "object") return out;
+  const fbPlan = String(clampInt(fallbackPlanIdx, 0, NUM_PLANS - 1));
+
+  for (const [trackId, entry] of Object.entries(rawCpPoses)) {
+    if (!trackId || !entry || typeof entry !== "object") continue;
+    if (Array.isArray(entry)) {
+      const arr = normalizeCpPoseArray(entry);
+      if (hasAnyCpPose(arr)) {
+        out[trackId] = { [fbPlan]: arr };
+      }
+      continue;
+    }
+
+    const perPlan = {};
+    for (const [planKey, planArr] of Object.entries(entry)) {
+      if (!/^\d+$/.test(planKey)) continue;
+      const pIdx = Number(planKey);
+      if (pIdx < 0 || pIdx >= NUM_PLANS || !Array.isArray(planArr)) continue;
+      const arr = normalizeCpPoseArray(planArr);
+      if (hasAnyCpPose(arr)) {
+        perPlan[String(pIdx)] = arr;
+      }
+    }
+    if (Object.keys(perPlan).length > 0) {
+      out[trackId] = perPlan;
+    }
+  }
+  return out;
+}
+
+export function getPlanCpPoses(state, trackId = state?.trackId, planIdx = state?.activePlan ?? 0) {
+  if (!state?.cpPoses || !trackId) return [];
+  const trackEntry = state.cpPoses[trackId];
+  if (!trackEntry || typeof trackEntry !== "object") return [];
+  if (Array.isArray(trackEntry)) {
+    return trackEntry;
+  }
+  const key = String(clampInt(planIdx, 0, NUM_PLANS - 1));
+  return Array.isArray(trackEntry[key]) ? trackEntry[key] : [];
+}
+
+export function setPlanCpPose(state, trackId, planIdx, cp, pose) {
+  const prevAll = state?.cpPoses && typeof state.cpPoses === "object" ? state.cpPoses : {};
+  if (!trackId || cp <= 0 || cp >= MAX_NUM_CP) return prevAll;
+  const key = String(clampInt(planIdx, 0, NUM_PLANS - 1));
+  const existingTrack = prevAll[trackId];
+  const nextTrack =
+    existingTrack && typeof existingTrack === "object" && !Array.isArray(existingTrack)
+      ? { ...existingTrack }
+      : {};
+  const nextArr = normalizeCpPoseArray(nextTrack[key]);
+  nextArr[cp] = normalizeCpPose(pose);
+
+  if (hasAnyCpPose(nextArr)) {
+    nextTrack[key] = nextArr;
+  } else {
+    delete nextTrack[key];
+  }
+
+  const nextAll = { ...prevAll };
+  if (Object.keys(nextTrack).length > 0) {
+    nextAll[trackId] = nextTrack;
+  } else {
+    delete nextAll[trackId];
+  }
+  return nextAll;
+}
+
+export function clearPlanCpPoses(state, planIdx, trackId = null) {
+  const prevAll = state?.cpPoses && typeof state.cpPoses === "object" ? state.cpPoses : {};
+  const key = String(clampInt(planIdx, 0, NUM_PLANS - 1));
+  const nextAll = { ...prevAll };
+  const trackIds = trackId ? [trackId] : Object.keys(prevAll);
+
+  for (const tid of trackIds) {
+    const entry = prevAll[tid];
+    if (!entry || typeof entry !== "object") continue;
+    if (Array.isArray(entry)) {
+      delete nextAll[tid];
+      continue;
+    }
+    if (key in entry) {
+      const nextTrack = { ...entry };
+      delete nextTrack[key];
+      if (Object.keys(nextTrack).length > 0) {
+        nextAll[tid] = nextTrack;
+      } else {
+        delete nextAll[tid];
+      }
+    }
+  }
+  return nextAll;
+}
+
 export function createDefaultState() {
   const plans = Array.from({ length: 9 }, (_, i) => emptyPlan(i + 1));
 
@@ -885,16 +1005,17 @@ export function parseSavedState(raw, availableTracks = TRACKS) {
     if (!data || typeof data !== "object") return createDefaultState();
     const def = createDefaultState();
     const validTrack = availableTracks.some((t) => t.id === data.trackId);
+    const activePlan = clampInt(data.activePlan ?? def.activePlan, 0, NUM_PLANS - 1);
     return {
       ...def,
       ...data,
       version: 10,
       trackId: validTrack ? data.trackId : (availableTracks[0]?.id ?? def.trackId),
       startId: data.startId || "red",
-      activePlan: clampInt(data.activePlan ?? def.activePlan, 0, 8),
+      activePlan,
       settings: { ...def.settings, ...(data.settings || {}) },
       physics: { ...def.physics, ...(data.physics || {}) },
-      cpPoses: data.cpPoses || {},
+      cpPoses: normalizeCpPosesMap(data.cpPoses, activePlan),
       plans: Array.from({ length: 9 }, (_, i) => {
         const src = data.plans?.[i];
         const base = def.plans[i];

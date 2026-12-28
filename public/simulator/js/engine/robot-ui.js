@@ -537,7 +537,7 @@ const _mod = __runFactory(t => {
       this.askConfirm(`Are you sure to RESET PLAN ${t+1}?`, () => {
         this.screen = "menu";
         let s = this.host.plans().slice();
-        s[t] = (0, e.emptyPlan)(t + 1), this.host.setPlans(s), this.showLoading(`Processing Reset All Data on Plan ${t+1}`, 2e3, () => this.showInfo("Successfully", !0, 1e3, "menu"))
+        s[t] = (0, e.emptyPlan)(t + 1), this.host.setPlans(s), this.host.onResetPlan?.(t), this.showLoading(`Processing Reset All Data on Plan ${t+1}`, 2e3, () => this.showInfo("Successfully", !0, 1e3, "menu"))
       }, () => this.screen = "menu")
     }
     editSettings(t) {
