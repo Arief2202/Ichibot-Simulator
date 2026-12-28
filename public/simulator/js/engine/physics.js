@@ -488,6 +488,9 @@ export class SimulationRunner {
     if (this.finished || this.leftStart || (this.competition && !this.atStart)) {
       this.reset();
     }
+    this.fw.plans = this.plans;
+    this.fw.activePlan = this.activePlan;
+    this.fw.s = this.settings;
     this.newRunVariation();
     this.comp = this.createCompetitionTracker();
     this.fw.exitRequested = false;
@@ -548,6 +551,19 @@ export class SimulationRunner {
       this.taskRunning = false;
     } else {
       this.taskWake = this.timeMs + Math.max(0.05, step.value);
+    }
+  }
+
+  applyPlans(plans, activePlan) {
+    this.plans = plans;
+    if (typeof activePlan === "number") {
+      this.activePlan = activePlan;
+    }
+    if (this.fw) {
+      this.fw.plans = plans;
+      if (typeof activePlan === "number") {
+        this.fw.activePlan = activePlan;
+      }
     }
   }
 

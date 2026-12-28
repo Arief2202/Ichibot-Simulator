@@ -378,7 +378,7 @@ export async function bootSimulator(config = {}) {
       const prevCp = state.plans[state.activePlan]?.settings.selectedCp ?? 0;
       const nextCp = plans[state.activePlan]?.settings.selectedCp ?? 0;
       state.plans = plans;
-      if (runner) runner.plans = plans;
+      runner?.applyPlans(plans);
       persistState();
       if (prevCp !== nextCp && !runner?.running && !freeMove) {
         rebuildRunner();
@@ -467,7 +467,7 @@ export async function bootSimulator(config = {}) {
       mutator(target);
       plans[state.activePlan] = target;
       state.plans = plans;
-      if (runner) runner.plans = plans;
+      runner?.applyPlans(plans);
       persistState();
       syncTopBar();
       planEditor.render();

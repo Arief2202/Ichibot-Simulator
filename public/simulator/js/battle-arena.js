@@ -273,10 +273,8 @@ export async function bootBattleArena({
       // Update Plan / Settings / ActivePlan milik tim ini (tidak memotong lari yang sedang berjalan!)
       sl.state = parseSavedState(msg.payload, [track]);
       if (sl.status !== "running") {
-        sl.runner.plans = [...sl.state.plans];
-        sl.runner.activePlan = sl.state.activePlan;
+        sl.runner.applyPlans([...sl.state.plans], sl.state.activePlan);
         sl.runner.applySettings(sl.state.settings);
-        if (sl.runner.fw) sl.runner.fw.activePlan = sl.state.activePlan;
       }
       return;
     }
