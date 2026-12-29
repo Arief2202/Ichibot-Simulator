@@ -71,6 +71,16 @@ class User extends Authenticatable
         return $this->hasOne(UserSimulatorState::class);
     }
 
+    public function mikrotikRule()
+    {
+        return $this->hasOne(MikrotikRule::class);
+    }
+
+    public function canManageMikrotik(): bool
+    {
+        return $this->isSuperadmin();
+    }
+
     public function isSuperadmin(): bool
     {
         return $this->role === 'superadmin';

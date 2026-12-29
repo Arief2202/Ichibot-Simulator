@@ -1,9 +1,11 @@
 <?php
 
+use App\Http\Controllers\Admin\MikrotikRuleController as AdminMikrotikRuleController;
 use App\Http\Controllers\Admin\TrackController as AdminTrackController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BattleController;
+use App\Http\Controllers\HotspotAuthController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SimulatorController;
 use Illuminate\Support\Facades\Route;
@@ -12,6 +14,14 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/', [AuthController::class, 'login'])->name('login.submit');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+// MikroTik Hotspot Captive Portal Login (Tanpa RADIUS) & Splash Screen
+Route::get('/hotspot/login', [HotspotAuthController::class, 'showLogin'])->name('hotspot.login');
+Route::post('/hotspot/login', [HotspotAuthController::class, 'login'])->name('hotspot.login.submit');
+Route::middleware('auth')->group(function () {
+    Route::get('/hotspot/success', [HotspotAuthController::class, 'success'])->name('hotspot.success');
+    Route::post('/hotspot/logout', [HotspotAuthController::class, 'logout'])->name('hotspot.logout');
+});
 
 // Public / Simulator Maps & Play
 Route::get('/maps', [SimulatorController::class, 'selectTrack'])->name('simulator.maps');
@@ -81,5 +91,19 @@ Route::prefix('admin')
             Route::get('/users/{user}/edit', [AdminUserController::class, 'edit'])->name('users.edit');
             Route::put('/users/{user}', [AdminUserController::class, 'update'])->name('users.update');
             Route::delete('/users/{user}', [AdminUserController::class, 'destroy'])->name('users.destroy');
+        });
+
+        // MikroTik Hotspot Rules & Setup Guide (Superadmin Only)
+        Route::middleware('role:superadmin')->group(function () {
+            Route::get('/mikrotik-rules', [AdminMikrotikRuleController::class, 'index'])->name('mikrotik-rules.index');
+            Route::get('/mikrotik-rules/setup', [AdminMikrotikRuleController::class, 'setup'])->name('mikrotik-rules.setup');
+            Route::get('/mikrotik-rules/download-login-html', [AdminMikrotikRuleController::class, 'downloadLoginHtml'])->name('mikrotik-rules.download-login-html');
+            Route::post('/mikrotik-rules/test-connection', [AdminMikrotikRuleController::class, 'testConnection'])->name('mikrotik-rules.test-connection');
+            Route::get('/mikrotik-rules/create', [AdminMikrotikRuleController::class, 'create'])->name('mikrotik-rules.create');
+            Route::post('/mikrotik-rules', [AdminMikrotikRuleController::class, 'store'])->name('mikrotik-rules.store');
+            Route::get('/mikrotik-rules/{mikrotikRule}/edit', [AdminMikrotikRuleController::class, 'edit'])->name('mikrotik-rules.edit');
+            Route::put('/mikrotik-rules/{mikrotikRule}', [AdminMikrotikRuleController::class, 'update'])->name('mikrotik-rules.update');
+            Route::post('/mikrotik-rules/{mikrotikRule}/sync', [AdminMikrotikRuleController::class, 'syncUser'])->name('mikrotik-rules.sync');
+            Route::delete('/mikrotik-rules/{mikrotikRule}', [AdminMikrotikRuleController::class, 'destroy'])->name('mikrotik-rules.destroy');
         });
     });

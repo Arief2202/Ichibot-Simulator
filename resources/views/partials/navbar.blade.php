@@ -64,6 +64,13 @@
               </li>
             @endif
 
+            @if ($navUser->canManageMikrotik())
+              <li class="nav-item">
+                <a class="ms-nav-link {{ request()->routeIs('admin.mikrotik-rules.*') ? 'active' : '' }}"
+                  href="{{ route('admin.mikrotik-rules.index') }}">Mikrotik</a>
+              </li>
+            @endif
+
             <li class="nav-item">
               <a class="ms-nav-link {{ request()->routeIs('profile.*') ? 'active' : '' }}"
                 href="{{ route('profile.edit') }}">Profile</a>
